@@ -1,0 +1,62 @@
+# rollercan-stamplc
+
+Laboratório de pesquisa em motion control com o **M5Stack Unit RollerCAN (U188)** comandado por um **M5Stack StamPLC** (ESP32-S3) via CAN.
+
+> A tecnologia não é a protagonista. É um meio e deve passar despercebida quando não fizer parte da linguagem artística.
+
+Objetivos de longo prazo: caracterizar movimentos muito lentos, trajetórias, PID e overshoot, feedback háptico (detentes, batentes virtuais), periféricos I²C pelo slip ring e aplicações em instalações artísticas e mecanismos cinéticos. Silêncio acústico, suavidade, previsibilidade e confiabilidade são critérios de projeto. Ver [ROADMAP.md](ROADMAP.md).
+
+## Estado atual (Missão 001)
+
+| Item | Estado |
+| --- | --- |
+| Firmware de bancada (CLI serial + CAN) | Implementado, compila, gravado no StamPLC |
+| Testes automatizados no host (43 casos) | Passando (`pio test -e native`) |
+| CLI serial no StamPLC (HELP, INFO, erros) | **Validado em bancada** em 2026-12-28 |
+| Comunicação com o RollerCAN | **Não validada.** O StamPLC estava alimentado só por USB (4,38 V medidos), abaixo dos 6 V mínimos do RollerCAN. Ver [relatório](docs/experiments/2026-12-28-bancada-sem-movimento.md) |
+| Testes de movimento | Não executados. Instruções para o operador em [docs/operacao/primeiro-teste.md](docs/operacao/primeiro-teste.md) |
+
+## Hardware
+
+- StamPLC (K141), Stamp-S3A / ESP32-S3FN8, 8 MB de flash. CAN: TX GPIO 42, RX GPIO 43.
+- Unit RollerCAN U188 com slip ring, modo de comunicação CAN, ID `0xA8`.
+- Cabo PwrCAN (XT30 2+2). **O PWR-CAN do StamPLC repassa a tensão de entrada do StamPLC:** alimente o StamPLC com **6–16 V DC** (faixa do RollerCAN). Com USB sozinho o RollerCAN não recebe tensão suficiente.
+
+## Início rápido
+
+Pré-requisito: [PlatformIO Core](https://platformio.org/install/cli) 6.x. As versões da plataforma estão fixadas em [platformio.ini](platformio.ini).
+
+```sh
+pio test -e native                                   # testes no host (sem hardware)
+pio run -e stamplc                                   # compila o firmware
+pio run -e stamplc -t upload --upload-port /dev/ttyACM0   # grava no StamPLC
+tools/rcl.py -p /dev/ttyACM0 HELP INFO STATUS        # conversa com o firmware
+```
+
+Qualquer terminal serial serve (NinjaTerm, `pio device monitor`, `picocom`). A porta é USB CDC nativa; a velocidade configurada é irrelevante. Final de linha: CR, LF ou CRLF.
+
+Detalhes: [instalação, compilação e gravação](docs/operacao/compilar-gravar.md) · [referência da CLI](docs/cli.md) · [primeiro teste de bancada](docs/operacao/primeiro-teste.md).
+
+## Segurança
+
+- A saída do motor começa **desabilitada** e nada se move sem `ENABLE` explícito.
+- `ENABLE` grava antes setpoints neutros (velocidade 0, corrente 0, posição = posição atual).
+- Limites iniciais conservadores: 300 RPM, 300 mA, janela de ±3600°. Tetos compilados: 1500 RPM, 500 mA.
+- O firmware nunca grava a flash do RollerCAN e nunca altera CAN ID, bitrate, calibração ou proteções do motor.
+- **Limitação:** se o barramento CAN cair, um `DISABLE` pode não chegar ao motor. Nesse caso, corte a alimentação.
+
+Ver [docs/seguranca.md](docs/seguranca.md).
+
+## Organização
+
+```
+firmware/src/        board support, transporte CAN (TWAI), serviço (tarefa FreeRTOS), CLI
+firmware/lib/rcl_core/  núcleo portátil: protocolo, driver, controller, parser, unidades (testado no host)
+tests/               testes Unity (ambiente native) com motor simulado
+tools/               rcl.py (cliente serial para scripts), script de versão
+docs/                missões, decisões, referências, experimentos, operação
+```
+
+## Licença
+
+Código e documentação próprios: [MIT](LICENSE). Justificativa e compatibilidade em [docs/decisions/0005-licenca.md](docs/decisions/0005-licenca.md).

@@ -1,0 +1,35 @@
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+.vscode/
+compile_commands.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Firmware e dados locais (nunca publicar backups do operador)
+backup/
+backups/
+*.bin
+*.hex
+*.elf
+*.uf2
+*.dump
+
+# Dados de bancada brutos e grandes: publicar só resumos em docs/experiments
+data/raw/
+*.local.*
+
+# Segredos
+.env
+*.pem
+*.key
+secrets*
+
+# Sistema
+.DS_Store
+*~
+*.swp
