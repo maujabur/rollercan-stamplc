@@ -60,3 +60,19 @@ ERR BAD_ARG bad rpm (max 2 decimals)
 1. A saída serial perdia trechos de linhas em rajadas (HELP). Causa provável: o HWCDC do Arduino-ESP32 2.0.17 com várias escritas pequenas seguidas. Correção: uma `Serial.write` por linha + `flush()`, buffer de TX de 4 kB e timeout de 50 ms.
 2. `tools/rcl.py` reiniciava a placa ao abrir a porta porque baixava DTR/RTS. Correção: manter o padrão.
 3. A mensagem de `DISABLE NOT CONFIRMED` saía truncada (buffer de 144 bytes). Correção: buffers de 200 bytes.
+
+## Verificação da build publicada (2026-12-28T19:55:59-03:00)
+
+Firmware compilado do commit `0e239d9` e gravado no StamPLC (hash verificado pelo esptool). Ainda alimentado só por USB.
+
+```
+>>> INFO
+fw=rollercan-stamplc version=0.1.0 git=0e239d9e1
+can.tx_gpio=42 can.rx_gpio=43 can.bitrate=1000000 host_id=0x00 target=0xA8
+limits.speed_rpm=300.00 limits.current_mA=300.00 limits.position_deg=-3600.00..3600.00
+host.supply_V=4.38 pwrcan_in_rollercan_range=NO(6-16V)
+motor.link=NO_RESPONSE
+OK
+>>> DISABLE
+ERR LINK DISABLE NOT CONFIRMED. The motor may still be enabled. Remove power or use the device button; a CAN command cannot be delivered if the bus is down
+```

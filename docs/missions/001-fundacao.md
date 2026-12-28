@@ -27,7 +27,7 @@ StamPLC (ESP32-S3FN8, 8 MB); RollerCAN U188 com slip ring em modo CAN, ID 0xA8, 
 | Comunicação CAN, identificação, versão e telemetria do RollerCAN; saída OFF confirmada | **pendente** | Motor sem resposta; StamPLC em 4,38 V (somente USB) |
 | Instruções do primeiro teste de movimento | feito | [primeiro-teste](../operacao/primeiro-teste.md) |
 
-Versão do firmware desenvolvido: **0.1.0**; o hash Git é reportado por `INFO` (`git=`). Versão do firmware do RollerCAN: **não obtida**.
+Versão do firmware desenvolvido: **0.1.0**, build do commit `0e239d9` gravada no StamPLC (`INFO` → `git=0e239d9e1`). Versão do firmware do RollerCAN: **não obtida**.
 
 ## Para fechar a missão
 
