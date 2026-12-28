@@ -19,6 +19,12 @@
 - Sem confirmação do lado do motor de que os limites de corrente realmente limitam o torque; validar com medição.
 - O modo ENCODER executa o handler háptico do firmware interno, que pode produzir torque mesmo com a saída OFF (hipótese; ver [firmware-interno](references/firmware-interno.md)).
 
+### Firmware do motor anterior ao V3 (caso desta bancada)
+
+- Sem consulta de status: com a saída OFF, os bits de falha atuais são desconhecidos (`fault=unknown`). Eles aparecem nas respostas a `MODE`, ao ENABLE e aos setpoints. O `ENABLE` é recusado antes do envio se essas respostas indicarem falha.
+- Com a saída ON, a verificação de saúde regrava a corrente máxima (`0x7018`, mesmo valor, RAM) para receber o quadro de status e detectar um stall durante o movimento. Testado só em simulação.
+- `0x7004` pode valer 1 com a ponte desligada por proteção; a decisão usa os bits do quadro de status.
+
 ## Alimentação
 
 O PWR-CAN do StamPLC é ligado diretamente à entrada DC do StamPLC (que aceita 6–36 V). O RollerCAN aceita **6–16 V** no XT30. Alimente o StamPLC com 12 V (recomendado) e nunca acima de 16 V com o RollerCAN conectado. `INFO`/`STATUS` mostram `host.supply_V`; o boot emite `! HOST_SUPPLY` fora da faixa. Só com USB, a entrada medida foi 4,38 V: insuficiente para o motor.

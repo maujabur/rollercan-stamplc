@@ -35,17 +35,27 @@ DErr RollerDriver::read(uint16_t index, int32_t& value) {
   return decodeParamReply(rep, idx, value, h, m) ? DErr::Ok : DErr::Mismatch;
 }
 
-DErr RollerDriver::writeVerified(uint16_t index, int32_t value, int32_t tol) {
+DErr RollerDriver::writeVerified(uint16_t index, int32_t value, int32_t tol, StatusInfo* st) {
+  if (st) st->motorId = 0xFF;  // marca "sem quadro"
   if (!isWriteAllowed(index)) return DErr::NotAllowed;
   Frame rep;
   DErr e = exchange(makeWrite(target_, index, value), Match{Expect::Status, target_, 0}, rep, kReplyTimeoutMs);
   if (e != DErr::Ok) return e;
+  if (st && !decodeStatus(rep, *st)) st->motorId = 0xFF;
   int32_t back = 0;
   e = read(index, back);
   if (e != DErr::Ok) return e;
   int64_t d = static_cast<int64_t>(back) - value;
   if (d < 0) d = -d;
   return d <= tol ? DErr::Ok : DErr::Mismatch;
+}
+
+DErr RollerDriver::writeForStatus(uint16_t index, int32_t value, StatusInfo& st) {
+  if (!isWriteAllowed(index)) return DErr::NotAllowed;
+  Frame rep;
+  DErr e = exchange(makeWrite(target_, index, value), Match{Expect::Status, target_, 0}, rep, kReplyTimeoutMs);
+  if (e != DErr::Ok) return e;
+  return decodeStatus(rep, st) ? DErr::Ok : DErr::Mismatch;
 }
 
 DErr RollerDriver::setOutput(bool on, StatusInfo* st) {

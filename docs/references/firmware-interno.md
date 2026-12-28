@@ -17,6 +17,10 @@ Fonte: [M5Unit-RollerCAN-Internal-FW](https://github.com/m5stack/M5Unit-RollerCA
 - **Hipótese de segurança:** `handle_smart_knob()` é chamado com o sistema em RUNNING **ou STANDBY** e chama `MotorDriverSetCurrentReal()`. Não está claro, pela leitura, se a ponte de potência fica ativa em STANDBY. O modo ENCODER pode, portanto, produzir torque de detente mesmo com a saída "desligada". Verificar em bancada, girando o eixo com a mão no modo ENCODER, com a saída OFF e depois ON.
 - Alternativa sem tocar no firmware interno: detentes e batentes implementados no host, em modo corrente, a partir de posição e velocidade lidas por CAN. A latência do laço host↔motor será o fator limitante; medir antes de decidir.
 
+## Firmware desta bancada
+
+Anterior ao V3 (provavelmente a V2 publicada em 2024; ver [protocolo](protocolo-can.md#firmware-anterior-ao-v3-observado-nesta-bancada)). Os registradores de versão, UID e calibração por CAN não existem nele.
+
 ## Consulta da versão
 
 Por CAN: parâmetro `0x7060` (`INFO` na CLI). Por I²C: registrador de versão do protocolo I²C. A página de uso também mostra informações no OLED do próprio motor.

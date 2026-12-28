@@ -1,6 +1,6 @@
 # Missão 001: RollerCAN + StamPLC Research Lab (fundação)
 
-Data de início: 2026-12-28. Estado: **parcial**. O software está entregue; a validação com o motor está pendente de alimentação de 6–16 V.
+Data de início: 2026-12-28. Estado: **concluída quanto aos testes sem movimento**. Os testes de movimento ficam com o operador.
 
 ## Enunciado (resumo)
 
@@ -21,23 +21,23 @@ StamPLC (ESP32-S3FN8, 8 MB); RollerCAN U188 com slip ring em modo CAN, ID 0xA8, 
 | Arquitetura separada; CLI e UI compartilham o controller | feito | [arquitetura](../arquitetura.md) |
 | CLI com os comandos mínimos e os adicionais | feito | [cli](../cli.md) |
 | Limites e segurança | feito (em simulação) | [0003](../decisions/0003-limites-iniciais.md), [segurança](../seguranca.md) |
-| Testes automatizados | feito: 43/43 no host | `pio test -e native` |
+| Testes automatizados | feito: 49/49 no host | `pio test -e native` |
 | Compilação reproduzível | feito (plataforma fixada; hash Git no binário) | [compilar-gravar](../operacao/compilar-gravar.md) |
 | Gravação no StamPLC; boot, serial, HELP | **validado em bancada** | [experimento 2026-12-28](../experiments/2026-12-28-bancada-sem-movimento.md) |
-| Comunicação CAN, identificação, versão e telemetria do RollerCAN; saída OFF confirmada | **pendente** | Motor sem resposta; StamPLC em 4,38 V (somente USB) |
+| Comunicação CAN, identificação, versão e telemetria do RollerCAN; saída OFF confirmada | **validado em bancada** (a 12 V; com USB só, 4,38 V, o motor não respondia) | [experimento 12 V](../experiments/2026-12-28-bancada-12v.md) |
 | Instruções do primeiro teste de movimento | feito | [primeiro-teste](../operacao/primeiro-teste.md) |
 
-Versão do firmware desenvolvido: **0.1.0**, build do commit `0e239d9` gravada no StamPLC (`INFO` → `git=0e239d9e1`). Versão do firmware do RollerCAN: **não obtida**.
+Versão do firmware desenvolvido: **0.1.0**; o hash da build gravada aparece em `INFO` (`git=`) e no relatório de entrega. Versão do firmware do RollerCAN: **anterior ao V3**, comportamento idêntico ao da V2 publicada (inferido por TRACE; o número exato não é legível por CAN).
 
-## Para fechar a missão
+## Pendências
 
-1. O operador alimenta o StamPLC com 12 V DC.
-2. Executar a seção 1 de [primeiro-teste](../operacao/primeiro-teste.md) (sem movimento) e registrar em `docs/experiments/`.
-3. Atualizar o ROADMAP e esta página com a versão do RollerCAN e o bitrate confirmado.
+1. O operador executa os testes de movimento de [primeiro-teste](../operacao/primeiro-teste.md) e registra em `docs/experiments/`.
+2. Conferir no OLED/menu do RollerCAN se a versão do firmware aparece.
 
 ## Avaliação de contribuição ao engineering-handbook
 
 Somente capacidades validadas devem ser catalogadas. Na data:
 
-- **Driver/CLI RollerCAN sobre StamPLC:** não validado com o motor. **Não catalogar ainda.** Candidato após o passo 2 acima.
+- **Driver/CLI RollerCAN sobre StamPLC:** comunicação de leitura validada; controle de movimento ainda não. **Não catalogar ainda.** Candidato após os testes de movimento.
+- **RollerCAN com firmware < V3 não responde ao status `0x02`:** observado com evidência de quadros e explicado pelo código público. Útil a qualquer projeto com RollerCAN. Proposta de registro em *Componentes e protocolos* depois dos testes de movimento, junto com o driver.
 - **Observação transversal validada:** no Arduino-ESP32 2.0.17 (USB Serial/JTAG do ESP32-S3), rajadas de várias `Serial.print` pequenas perdiam trechos com o terminal conectado; uma escrita por linha seguida de `flush()` resolveu (HELP de cerca de 2,4 kB íntegro). Baixar DTR/RTS após abrir a porta (pyserial) reiniciava a placa; mantê-los ativos não reinicia. Utilidade possivelmente transversal para CLIs seriais em ESP32-S3, mas a evidência vem de uma única placa e versão. Proposta: registrar no handbook como *observado*, se o coordenador julgar útil. Nada foi publicado no handbook nesta missão.

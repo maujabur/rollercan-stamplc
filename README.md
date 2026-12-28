@@ -11,9 +11,9 @@ Objetivos de longo prazo: caracterizar movimentos muito lentos, trajetórias, PI
 | Item | Estado |
 | --- | --- |
 | Firmware de bancada (CLI serial + CAN) | Implementado, compila, gravado no StamPLC |
-| Testes automatizados no host (43 casos) | Passando (`pio test -e native`) |
+| Testes automatizados no host (49 casos) | Passando (`pio test -e native`) |
 | CLI serial no StamPLC (HELP, INFO, erros) | **Validado em bancada** em 2026-12-28 |
-| Comunicação com o RollerCAN | **Não validada.** O StamPLC estava alimentado só por USB (4,38 V medidos), abaixo dos 6 V mínimos do RollerCAN. Ver [relatório](docs/experiments/2026-12-28-bancada-sem-movimento.md) |
+| Comunicação CAN com o RollerCAN (leitura) | **Validada em bancada** em 2026-12-28 a 12 V e 1 Mbit/s: identificação, saída OFF, modo, telemetria, PID. Firmware do motor **anterior ao V3** (sem consulta de status `0x02`), tratado em modo legado. Ver [relatório](docs/experiments/2026-12-28-bancada-12v.md) |
 | Testes de movimento | Não executados. Instruções para o operador em [docs/operacao/primeiro-teste.md](docs/operacao/primeiro-teste.md) |
 
 ## Hardware

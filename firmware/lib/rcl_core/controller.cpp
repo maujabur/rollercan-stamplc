@@ -37,6 +37,17 @@ void faultList(uint8_t fault, char* buf, size_t n) {
   }
 }
 
+// Descrição dos bits de falha com a origem: atual (0x02), última resposta a comando, ou desconhecida.
+void faultDesc(uint8_t fault, bool fresh, bool known, char* buf, size_t n) {
+  if (!fresh && !known) {
+    snprintf(buf, n, "unknown(no_status_query_fw<V3)");
+    return;
+  }
+  char fl[40];
+  faultList(fault, fl, sizeof fl);
+  snprintf(buf, n, "%s%s", fl, fresh ? "" : "(from_last_command_reply)");
+}
+
 bool bitrateAllowed(uint32_t bps) { return bps == 1000000 || bps == 500000 || bps == 125000; }
 
 }  // namespace
@@ -90,10 +101,59 @@ void Controller::linkFail(LineSink& out, const char* what, DErr e) {
 void Controller::noteStatus(const StatusInfo& st) {
   s_.sysState = st.state;
   s_.fault = st.fault;
+  s_.faultKnown = true;
   if (validMode(st.mode)) s_.mode = static_cast<MotorMode>(st.mode);
   s_.link = Link::Up;
   s_.lastOkMs = bus_.nowMs();
   s_.failStreak = 0;
+}
+
+// Estado do motor. Com firmware V3+ usa a consulta 0x02. Se o motor não responde a 0x02 mas responde
+// a 0x11, assume firmware anterior ao V3 (observado em bancada em 2026-12-28) e monta o estado por leituras.
+// fresh=false: bits de falha são os últimos conhecidos (de respostas a comandos), não atuais.
+DErr Controller::getStatus(StatusInfo& st, bool& fresh, LineSink* out) {
+  if (!s_.legacyFw) {
+    DErr e = drv_.status(st);
+    if (e == DErr::Ok) {
+      noteStatus(st);
+      fresh = true;
+      return e;
+    }
+    if (e != DErr::Timeout) return e;
+  }
+  int32_t on = 0, mode = 0;
+  DErr e = drv_.read(kPOutput, on);
+  if (e == DErr::Ok) e = drv_.read(kPMode, mode);
+  if (e != DErr::Ok) return e;
+  if (!s_.legacyFw) {
+    s_.legacyFw = true;
+    if (out)
+      event(*out, "LEGACY_FW motor 0x%02X answers reads (0x11) but not status query (0x02): firmware older than V3 "
+            "assumed. Fault bits only from command replies.", drv_.target());
+  }
+  st.motorId = drv_.target();
+  st.hostId = kHostId;
+  st.mode = validMode(mode) ? static_cast<uint8_t>(mode) : 0;
+  st.state = s_.sysState;
+  st.fault = s_.fault;
+  st.speedRpm = st.posDeg = st.currentMa = 0;
+  st.vinV = -1;  // desconhecido
+  if (validMode(mode)) s_.mode = static_cast<MotorMode>(mode);
+  s_.link = Link::Up;
+  s_.lastOkMs = bus_.nowMs();
+  s_.failStreak = 0;
+  fresh = false;
+  // 0x7004 reflete o pedido de saída; na V2 vale 1 mesmo se a ponte não ligou (falha). Ver firmware-interno.md.
+  st.state = on ? (s_.fault ? 2 : 1) : (s_.fault ? 2 : 0);
+  return DErr::Ok;
+}
+
+// Escrita confirmada; captura os bits de falha do quadro de status que o motor devolve.
+DErr Controller::writeV(uint16_t index, int32_t value, int32_t tol) {
+  StatusInfo st;
+  DErr e = drv_.writeVerified(index, value, tol, &st);
+  if (st.motorId == drv_.target() && e != DErr::Timeout && e != DErr::TxFail && e != DErr::NotAllowed) noteStatus(st);
+  return e;
 }
 
 DErr Controller::readOutput(bool& on) {
@@ -116,20 +176,20 @@ DErr Controller::neutralize(MotorMode m, LineSink* out) {
   DErr e = DErr::Ok;
   switch (m) {
     case MotorMode::Speed:
-      e = drv_.writeVerified(kPSpeed, 0);
-      if (e == DErr::Ok) e = drv_.writeVerified(kPSpdMaxCurrent, s_.limits.currentMax);
+      e = writeV(kPSpeed, 0);
+      if (e == DErr::Ok) e = writeV(kPSpdMaxCurrent, s_.limits.currentMax);
       if (e == DErr::Ok) s_.speedTarget = 0;
       break;
     case MotorMode::Position: {
       int32_t actual = 0;
       e = drv_.read(kPActPosition, actual);  // alvo = posição atual: habilitar não gera movimento
-      if (e == DErr::Ok) e = drv_.writeVerified(kPPosition, actual);
-      if (e == DErr::Ok) e = drv_.writeVerified(kPPosMaxCurrent, s_.limits.currentMax);
+      if (e == DErr::Ok) e = writeV(kPPosition, actual);
+      if (e == DErr::Ok) e = writeV(kPPosMaxCurrent, s_.limits.currentMax);
       if (e == DErr::Ok) s_.posTarget = actual;
       break;
     }
     case MotorMode::Current:
-      e = drv_.writeVerified(kPCurrent, 0);
+      e = writeV(kPCurrent, 0);
       if (e == DErr::Ok) s_.curTarget = 0;
       break;
     default:
@@ -214,6 +274,7 @@ void Controller::execute(const ParseResult& pr, LineSink& out) {
     case Cmd::Ping: cmdPing(out); break;
     case Cmd::Target: cmdTarget(c, out); break;
     case Cmd::Watchdog: cmdWatchdog(c, out); break;
+    case Cmd::Trace: cmdTrace(c, out); break;
     case Cmd::None: break;
   }
 }
@@ -239,6 +300,12 @@ void Controller::cmdInfo(LineSink& out) {
     return;
   }
   reply(out, "motor.link=RESPONDING");
+  if (s_.legacyFw) {
+    reply(out, "motor.fw_version=legacy(<V3) evidence=no reply to 0x02; 0x11 on 0x7060+ returns zeroed data without index echo");
+    reply(out, "motor.identity=n/a (UID/product/CAN-config registers exist only in V3+)");
+    ok(out);
+    return;
+  }
   struct Item { const char* name; uint16_t idx; };
   static const Item items[] = {
       {"motor.fw_version", kPFwVersion}, {"motor.device_id", kPDeviceId}, {"motor.can_id", kPCanId},
@@ -261,20 +328,21 @@ void Controller::cmdStatus(LineSink& out) {
   reply(out, "host.link=%s host.output=%s host.mode=%s", linkName(s_.link), outName(s_.output), modeName(s_.mode));
   hostSupply(out, false);
   StatusInfo st;
-  DErr e = drv_.status(st);
+  bool fresh = false;
+  DErr e = getStatus(st, fresh, &out);
   if (e != DErr::Ok) {
     s_.failStreak++;
     linkFail(out, "STATUS", e);
     return;
   }
-  noteStatus(st);
-  char fl[48];
-  faultList(st.fault, fl, sizeof fl);
+  char fl[72];
+  faultDesc(st.fault, fresh, s_.faultKnown, fl, sizeof fl);
   bool on = false;
   MotorMode m = MotorMode::Unknown;
   if (readOutput(on) == DErr::Ok) s_.output = on ? Output::On : Output::Off;
   if (readMode(m) == DErr::Ok) s_.mode = m;
-  reply(out, "link=UP output=%s mode=%s state=%s fault=%s", outName(s_.output), modeName(s_.mode), stateName(st.state), fl);
+  reply(out, "link=UP output=%s mode=%s state=%s fault=%s motor_fw=%s", outName(s_.output), modeName(s_.mode),
+        fresh ? stateName(st.state) : "n/a", fl, s_.legacyFw ? "legacy(<V3)" : "V3+");
   int32_t v;
   if (drv_.read(kPSpeed, v) == DErr::Ok) reply(out, "speed.target_rpm=%s", Cs(v).b);
   if (drv_.read(kPActSpeed, v) == DErr::Ok) reply(out, "speed.actual_rpm=%s", Cs(v).b);
@@ -311,7 +379,7 @@ void Controller::cmdMode(const Command& c, LineSink& out) {
     return;
   }
   s_.output = Output::Off;
-  e = drv_.writeVerified(kPMode, static_cast<int32_t>(c.mode), 0);
+  e = writeV(kPMode, static_cast<int32_t>(c.mode), 0);
   if (e != DErr::Ok) return linkFail(out, "MODE", e);
   s_.mode = c.mode;
   e = neutralize(c.mode, &out);  // descarta setpoints herdados do modo/sessão anterior
@@ -361,7 +429,7 @@ void Controller::cmdSetpoint(const Command& c, LineSink& out) {
     error(out, "RANGE", "|current| %s mA exceeds limit %s mA (see LIMIT)", Cs(absCenti(v)).b, Cs(s_.limits.currentMax).b);
     return;
   }
-  DErr e = drv_.writeVerified(tgtIdx, v);
+  DErr e = writeV(tgtIdx, v);
   if (e != DErr::Ok) {
     if (e != DErr::Mismatch) s_.output = Output::Unknown;  // sem resposta: estado real incerto
     return linkFail(out, name, e);
@@ -383,7 +451,7 @@ void Controller::cmdEncoder(const Command& c, LineSink& out) {
     e = readMode(m);
     if (e != DErr::Ok) return linkFail(out, "ENCODER SET", e);
     if (m != MotorMode::Encoder) return error(out, "STATE", "mode is %s; ENCODER SET needs MODE ENCODER", modeName(m));
-    e = drv_.writeVerified(kPEncoder, c.v1, 0);
+    e = writeV(kPEncoder, c.v1, 0);
     if (e != DErr::Ok) return linkFail(out, "ENCODER SET", e);
     reply(out, "encoder_counts=%ld", static_cast<long>(c.v1));
     ok(out);
@@ -399,12 +467,13 @@ void Controller::cmdEncoder(const Command& c, LineSink& out) {
 
 void Controller::cmdEnable(LineSink& out) {
   StatusInfo st;
-  DErr e = drv_.status(st);
+  bool fresh = false;
+  DErr e = getStatus(st, fresh, &out);
   if (e != DErr::Ok) return linkFail(out, "ENABLE", e);
-  noteStatus(st);
-  if (st.fault || st.state == 2) {
-    char fl[48];
-    faultList(st.fault, fl, sizeof fl);
+  // Firmware legado: sem bits de falha atuais; a resposta ao próprio ENABLE é verificada abaixo.
+  if ((fresh || s_.faultKnown) && (st.fault || (fresh && st.state == 2))) {
+    char fl[72];
+    faultDesc(st.fault, fresh, s_.faultKnown, fl, sizeof fl);
     return error(out, "FAULT", "motor reports state=%s fault=%s; see ERRORS, fix cause, CLEAR", stateName(st.state), fl);
   }
   bool on = true;
@@ -431,6 +500,11 @@ void Controller::cmdEnable(LineSink& out) {
   }
   e = neutralize(m, &out);  // ENABLE nunca gera movimento por si só
   if (e != DErr::Ok) return linkFail(out, "ENABLE (neutral setpoint)", e);
+  if (s_.fault) {  // bits vindos das respostas às escritas de neutralização (único meio no firmware legado)
+    char fl[72];
+    faultDesc(s_.fault, false, true, fl, sizeof fl);
+    return error(out, "FAULT", "motor reports fault=%s; ENABLE not sent. See ERRORS, fix cause, CLEAR", fl);
+  }
   e = drv_.setOutput(true, &st);
   if (e != DErr::Ok) {
     disableConfirmed(&out, false);  // sem resposta ao ENABLE: o motor pode ter habilitado; recuar
@@ -527,12 +601,13 @@ void Controller::cmdPid(const Command& c, LineSink& out) {
 
 void Controller::cmdErrors(LineSink& out) {
   StatusInfo st;
-  DErr e = drv_.status(st);
+  bool fresh = false;
+  DErr e = getStatus(st, fresh, &out);
   if (e != DErr::Ok) return linkFail(out, "ERRORS", e);
-  noteStatus(st);
-  char fl[48];
-  faultList(st.fault, fl, sizeof fl);
-  reply(out, "state=%s fault_bits=0x%X fault=%s", stateName(st.state), st.fault, fl);
+  char fl[72];
+  faultDesc(st.fault, fresh, s_.faultKnown, fl, sizeof fl);
+  reply(out, "state=%s fault_bits=0x%X fault=%s", fresh ? stateName(st.state) : "n/a", st.fault, fl);
+  if (s_.legacyFw) reply(out, "note=motor firmware <V3: no status query, no error-code register; faults are seen in replies to ENABLE/DISABLE/MODE/setpoints");
   int32_t v;
   if (drv_.read(kPErrorCode, v) == DErr::Ok) reply(out, "error_code=0x%02lX", static_cast<unsigned long>(v));
   if (drv_.read(kPStallProtect, v) == DErr::Ok) reply(out, "stall_protection=%s", v ? "ON" : "OFF");
@@ -589,6 +664,8 @@ void Controller::cmdTarget(const Command& c, LineSink& out) {
   s_.link = Link::Unknown;
   s_.output = Output::Unknown;
   s_.mode = MotorMode::Unknown;
+  s_.legacyFw = false;
+  s_.faultKnown = false;
   reply(out, "target=0x%02X (host-side only; the motor's own CAN ID is not changed). Run PING.", drv_.target());
   ok(out);
 }
@@ -599,6 +676,12 @@ void Controller::cmdWatchdog(const Command& c, LineSink& out) {
     reply(out, "watchdog_ms=%lu (output is disabled after this long without any operator command)",
           static_cast<unsigned long>(s_.watchdogMs));
   else reply(out, "watchdog=OFF");
+  ok(out);
+}
+
+void Controller::cmdTrace(const Command& c, LineSink& out) {
+  if (c.hasValue) bus_.setTrace(c.sub == Sub::On);
+  reply(out, "trace=%s (T> = sent, R< = received; '+' matched, '-' ignored, '~' stale)", bus_.trace() ? "ON" : "OFF");
   ok(out);
 }
 
@@ -667,12 +750,18 @@ void Controller::boot(LineSink& out) {
     event(out, "BOOT motor 0x%02X link UP, output OFF (confirmed)", drv_.target());
   }
   StatusInfo st;
-  if (drv_.status(st) == DErr::Ok) noteStatus(st);
+  bool fresh = false;
+  getStatus(st, fresh, &out);
 }
 
 void Controller::healthCheck(LineSink& out) {
+  // Capturar antes de getStatus(), que atualiza enlace e modo.
+  const bool wasLost = (s_.link == Link::Lost);
+  const bool first = (s_.link == Link::Unknown);
+  const MotorMode prevMode = s_.mode;
   StatusInfo st;
-  DErr e = drv_.status(st);
+  bool fresh = false;
+  DErr e = getStatus(st, fresh, &out);
   bool on = false;
   if (e == DErr::Ok) e = readOutput(on);
   if (e != DErr::Ok) {
@@ -687,10 +776,6 @@ void Controller::healthCheck(LineSink& out) {
     }
     return;
   }
-  const bool wasLost = (s_.link == Link::Lost);
-  const bool first = (s_.link == Link::Unknown);
-  const MotorMode prevMode = s_.mode;
-  noteStatus(st);
   if (wasLost) {
     event(out, "LINK_RESTORED");
     if (on) {
@@ -701,6 +786,16 @@ void Controller::healthCheck(LineSink& out) {
     s_.output = Output::Off;
   } else if (first) {
     event(out, "LINK_UP");
+  }
+  // Firmware legado: com a saída ON, regravar o limite de corrente (mesmo valor, RAM) devolve um quadro de status
+  // com os bits de falha atuais. É a única forma de ver um stall com o motor rodando (sem 0x02 na V2).
+  if (s_.legacyFw && s_.output == Output::On) {
+    StatusInfo hb;
+    if (drv_.writeForStatus(kPSpdMaxCurrent, s_.limits.currentMax, hb) == DErr::Ok) {
+      noteStatus(hb);
+      st.fault = hb.fault;
+      st.state = hb.state;
+    }
   }
   const Output believed = s_.output;
   if (believed == Output::On && !on) {

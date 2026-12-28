@@ -57,6 +57,17 @@ Regras do fabricante relevantes:
 - `0x04` (desabilitar) não apaga os setpoints: ao reabilitar, o motor volta ao último alvo. O firmware neutraliza os alvos antes de cada `ENABLE`.
 - Hipótese a validar: a resolução real da posição (36000 contagens por volta; erro de montagem de cerca de 2°, segundo a página de uso).
 
+## Firmware anterior ao V3 (observado nesta bancada)
+
+Validado em bancada em 2026-12-28 ([experimento](../experiments/2026-12-28-bancada-12v.md)); comportamento igual ao código V2 (`e91629d`):
+
+- `0x02` (consulta de status): **sem resposta**. O quadro de status só vem como resposta a `0x03`, `0x04`, `0x09`, `0x0A`, `0x0C`–`0x0F` e `0x12`.
+- `0x11` com índice desconhecido (`0x7060+`): responde `0x11` com 8 bytes zerados, **sem eco do índice**.
+- `0x7004` (saída) passa a 1 com ENABLE mesmo quando a ponte não liga por falha; o modo lido mascara os estados internos de proteção (`*_ERR_PROTECT` aparecem como SPEED/POSITION).
+- Não existem UID, versão, configuração de CAN, código de erro nem posição estendida (`0x17`/`0x18`).
+
+O firmware do host detecta esse caso automaticamente (`! LEGACY_FW`; `motor_fw=legacy(<V3)` em `STATUS`).
+
 ## Versão do firmware do motor
 
 `INFO` lê `0x7060` (versão), `0x7061` (ID do produto, RollerCAN = `0x02`), UID e configuração de comunicação. Em firmware anterior ao V3 esses índices não existem; a CLI mostra `n/a` (sem resposta) ou um valor 0 (o doc V3.1 diz que índices desconhecidos retornam 0).

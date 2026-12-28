@@ -29,6 +29,9 @@ class IBus {
   virtual void diag(BusDiag& out) = 0;
   virtual uint32_t nowMs() const = 0;
   virtual uint32_t nowUs() const = 0;
+  // Exibição opcional de quadros TX/RX (diagnóstico). Padrão: sem suporte.
+  virtual void setTrace(bool) {}
+  virtual bool trace() const { return false; }
 };
 
 }  // namespace rcl

@@ -191,7 +191,7 @@ void test_parser_required_commands() {
                       "SPEED 10", "POSITION 90", "CURRENT 100", "ENABLE", "DISABLE", "MONITOR", "MONITOR 100",
                       "MONITOR OFF", "ENCODER", "ENCODER SET 0", "LIMIT", "LIMIT CURRENT 200", "PID", "PID SPEED",
                       "ERRORS", "CLEAR", "CAN", "BITRATE", "BITRATE 500000", "BITRATE SCAN", "PING", "TARGET 0xA8",
-                      "WATCHDOG 2000", "WATCHDOG OFF", "mode speed", "  speed   -1.5  ", "?", "sp 5", "en", "dis"};
+                      "WATCHDOG 2000", "WATCHDOG OFF", "TRACE", "TRACE ON", "tr off", "mode speed", "  speed   -1.5  ", "?", "sp 5", "en", "dis"};
   for (const char* l : ok) TEST_ASSERT_EQUAL_MESSAGE((int)ParseStatus::Ok, (int)parseLine(l).status, l);
 }
 
@@ -230,6 +230,7 @@ void test_parser_errors() {
   TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("MONITOR 99999").status);
   TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("WATCHDOG 100").status);
   TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("TARGET 300").status);
+  TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("TRACE MAYBE").status);
   TEST_ASSERT_EQUAL((int)ParseStatus::TooManyArgs, (int)parseLine("A B C D E F G").status);
   std::string longLine(200, 'A');
   TEST_ASSERT_EQUAL((int)ParseStatus::TooLong, (int)parseLine(longLine.c_str()).status);
@@ -597,6 +598,98 @@ void test_parse_errors_become_err_lines() {
   TEST_ASSERT_TRUE(r.cap.lines.empty());  // linha vazia: sem resposta
 }
 
+// ------------------------------------------------------------------ firmware legado (< V3), observado em bancada
+
+void test_legacy_boot_and_health_without_status_query() {
+  Rig r;
+  r.bus.legacy = true;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(r.cap.has("LEGACY_FW"));
+  TEST_ASSERT_TRUE(r.cap.has("output OFF (confirmed)"));
+  TEST_ASSERT_EQUAL((int)Output::Off, (int)r.ctl.snapshot().output);
+  r.cap.clear();
+  for (int i = 0; i < 8; ++i) {
+    r.bus.t += 300;
+    r.ctl.poll(r.cap);
+  }
+  TEST_ASSERT_FALSE(r.cap.has("LINK_LOST"));
+  TEST_ASSERT_EQUAL((int)Link::Up, (int)r.ctl.snapshot().link);
+  std::string l = run(r.ctl, "STATUS", r.cap);
+  TEST_ASSERT_TRUE(startsWith(l, "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("motor_fw=legacy"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ERRORS", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("fault=unknown"));
+}
+
+void test_legacy_enable_speed_disable() {
+  Rig r;
+  r.bus.legacy = true;
+  r.bus.r(kPSpeed) = 150000;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "MODE SPEED", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(0, r.bus.r(kPSpeed));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "SPEED 5", r.cap), "OK"));
+  r.bus.t += 300;
+  r.ctl.poll(r.cap);
+  TEST_ASSERT_TRUE(r.bus.output);  // nenhuma reação espúria
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "DISABLE", r.cap), "OK"));
+  TEST_ASSERT_FALSE(r.bus.output);
+}
+
+void test_legacy_fault_seen_in_enable_reply() {
+  Rig r;
+  r.bus.legacy = true;
+  r.bus.fault = 2;  // stall: só aparece nos quadros de resposta a comandos
+  r.ctl.boot(r.cap);
+  std::string l = run(r.ctl, "ENABLE", r.cap);
+  TEST_ASSERT_TRUE(startsWith(l, "ERR FAULT"));
+  TEST_ASSERT_FALSE(r.bus.sentCmd(kCmdEnable));  // falha vista na resposta da neutralização
+  TEST_ASSERT_FALSE(r.bus.output);
+  // a falha agora é conhecida (origem: resposta a comando) e bloqueia novo ENABLE sem nova tentativa
+  r.bus.clearLogs();
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "ERR FAULT"));
+  TEST_ASSERT_FALSE(r.bus.sentCmd(kCmdEnable));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "CLEAR", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+}
+
+void test_legacy_stall_while_running_detected() {
+  Rig r;
+  r.bus.legacy = true;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ENABLE", r.cap);
+  run(r.ctl, "SPEED 20", r.cap);
+  r.bus.fault = 2;  // stall durante o movimento; 0x7004 continua 1 na V2
+  r.cap.clear();
+  r.bus.t += 300;
+  r.ctl.poll(r.cap);
+  TEST_ASSERT_TRUE(r.cap.has("FAULT stall"));
+  TEST_ASSERT_FALSE(r.bus.output);
+  for (auto& w : r.bus.writes) TEST_ASSERT_TRUE(isWriteAllowed(w.first));
+}
+
+void test_legacy_mode_change_on_device_detected() {
+  Rig r;
+  r.bus.legacy = true;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ENABLE", r.cap);
+  r.bus.mode = 2;
+  r.cap.clear();
+  r.bus.t += 300;
+  r.ctl.poll(r.cap);
+  TEST_ASSERT_TRUE(r.cap.has("MODE_CHANGED_ON_DEVICE"));
+  TEST_ASSERT_FALSE(r.bus.output);
+}
+
+void test_legacy_info_reports_na() {
+  Rig r;
+  r.bus.legacy = true;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "INFO", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("motor.fw_version=legacy"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_centi_valid);
@@ -642,5 +735,11 @@ int main() {
   RUN_TEST(test_status_reports_link_error_without_motor);
   RUN_TEST(test_help_topics);
   RUN_TEST(test_parse_errors_become_err_lines);
+  RUN_TEST(test_legacy_boot_and_health_without_status_query);
+  RUN_TEST(test_legacy_enable_speed_disable);
+  RUN_TEST(test_legacy_fault_seen_in_enable_reply);
+  RUN_TEST(test_legacy_stall_while_running_detected);
+  RUN_TEST(test_legacy_mode_change_on_device_detected);
+  RUN_TEST(test_legacy_info_reports_na);
   return UNITY_END();
 }

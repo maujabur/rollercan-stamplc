@@ -39,6 +39,10 @@ struct Snapshot {
   uint8_t target = proto::kDefaultTarget;
   uint32_t lastOkMs = 0;
   uint32_t failStreak = 0;
+  // Firmware do motor sem consulta de status 0x02 (anterior ao V3): estado lido por 0x11 e
+  // bits de falha só a partir das respostas a comandos (ENABLE/DISABLE/escritas).
+  bool legacyFw = false;
+  bool faultKnown = false;  // bits de falha vieram de um quadro de status real
 };
 
 struct BuildInfo {
@@ -93,9 +97,12 @@ class Controller {
   void cmdPing(LineSink&);
   void cmdTarget(const Command&, LineSink&);
   void cmdWatchdog(const Command&, LineSink&);
+  void cmdTrace(const Command&, LineSink&);
 
   // auxiliares
   DErr neutralize(proto::MotorMode m, LineSink* out);
+  DErr getStatus(proto::StatusInfo& st, bool& fresh, LineSink* out);
+  DErr writeV(uint16_t index, int32_t value, int32_t tol = 1);
   DErr readOutput(bool& on);
   DErr readMode(proto::MotorMode& m);
   bool disableConfirmed(LineSink* out, bool announce);

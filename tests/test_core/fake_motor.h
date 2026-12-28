@@ -27,6 +27,9 @@ class FakeMotor : public IBus {
   uint32_t t = 0;
   uint32_t br = 1000000;
   bool fw3 = true;  // registradores 0x7060+ respondem
+  // Firmware V2 (repositório oficial e91629d, 2024-10-14): sem resposta a 0x02; índice desconhecido em 0x11
+  // responde com dados zerados SEM eco do índice; ENABLE grava saída=1 mesmo com falha (a ponte não liga).
+  bool legacy = false;
   uint32_t framesTx = 0, timeouts = 0;
   std::vector<std::pair<uint16_t, int32_t>> writes;  // log de escritas de parâmetro
   std::vector<uint8_t> cmds;                          // log de comandos (cmd_id) recebidos
@@ -48,6 +51,7 @@ class FakeMotor : public IBus {
     Frame f;
     memset(&f, 0, sizeof f);
     f.len = 8;
+    if (legacy && cmd == kCmdStatus) return timeout();
     switch (cmd) {
       case kCmdDiscover:
         f.id = (static_cast<uint32_t>(id) << 8) | 0xFE;
@@ -62,7 +66,7 @@ class FakeMotor : public IBus {
             output = true;  // o motor habilitou, mas a resposta se perdeu
             return timeout();
           }
-          output = (fault == 0);
+          output = legacy ? true : (fault == 0);
         }
         if (cmd == kCmdDisable) output = false;
         if (cmd == kCmdClearStall) fault = 0;
@@ -85,6 +89,12 @@ class FakeMotor : public IBus {
         int32_t v = 0;
         if (index == kPOutput) v = output;
         else if (index == kPMode) v = mode;
+        else if (index >= 0x7060 && legacy) {
+          f.id = (static_cast<uint32_t>(kCmdReadParam) << 24) | (static_cast<uint32_t>(kHostId) << 8) | id;
+          if (!matches(m, f)) return timeout();  // dados zerados, índice não ecoado: não casa
+          reply = f;
+          return BusErr::Ok;
+        }
         else if (index >= 0x7060 && !fw3) return timeout();
         else if (index == kPFwVersion) v = 3;
         else if (index == kPErrorCode) v = fault;

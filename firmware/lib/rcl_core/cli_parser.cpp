@@ -261,6 +261,18 @@ ParseResult parseLine(const char* line) {
       }
       cmd.hasValue = true;
     }
+  } else if (is(c, "TRACE", "TR")) {
+    cmd.cmd = Cmd::Trace;
+    if (!needArgs(t, 0, 1, r, "TRACE [ON|OFF]")) return r;
+    if (t.n == 2) {
+      if (is(t.tok[1], "ON")) cmd.sub = Sub::On;
+      else if (is(t.tok[1], "OFF")) cmd.sub = Sub::Off;
+      else {
+        fail(r, ParseStatus::BadArg, "usage: %s", "TRACE [ON|OFF]");
+        return r;
+      }
+      cmd.hasValue = true;
+    }
   } else {
     fail(r, ParseStatus::UnknownCommand, "unknown command '%s'", c);
   }

@@ -19,7 +19,9 @@ class RollerDriver {
   DErr read(uint16_t index, int32_t& value);     // Cmd 0x11
   // Cmd 0x12 + leitura de confirmação (o quadro de resposta não indica sucesso da escrita).
   // tol: diferença admitida entre o valor escrito e o lido (unidades brutas).
-  DErr writeVerified(uint16_t index, int32_t value, int32_t tol = 1);
+  DErr writeVerified(uint16_t index, int32_t value, int32_t tol = 1, proto::StatusInfo* st = nullptr);
+  // Escrita (lista de permissão) sem leitura de confirmação, só para obter o quadro de status de resposta.
+  DErr writeForStatus(uint16_t index, int32_t value, proto::StatusInfo& st);
   DErr setOutput(bool on, proto::StatusInfo* st = nullptr);  // Cmd 0x03 / 0x04
   DErr clearStall(proto::StatusInfo* st = nullptr);          // Cmd 0x09
 

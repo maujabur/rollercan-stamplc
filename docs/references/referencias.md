@@ -19,6 +19,6 @@ Consulta em **2026-12-28**. Commits fixos permitem reproduzir a leitura; links c
 ## Divergências encontradas entre fontes
 
 - **Pinos CAN:** os exemplos do M5Unit-Roller usam `beginCAN(1000000, 16, 17)` (outro host). No StamPLC os pinos são **TX 42 / RX 43** (página do StamPLC e `pin_config.h`). Documentado pelo fabricante; os pinos foram usados no firmware, mas a comunicação ainda não foi validada em bancada.
-- **Versão do firmware interno:** o protocolo V3.1 diz que `0x7060` retorna "fixo 3"; o código atual (`can_protocol.c`, commit `5410e37`) define `FIRMWARE_VERSION 4`. Um motor de fábrica pode ter V2 (sem `0x7060`), V3 ou V4. **Versão do RollerCAN desta bancada: não obtida.**
+- **Versão do firmware interno:** o protocolo V3.1 diz que `0x7060` retorna "fixo 3"; o código atual (`can_protocol.c`, commit `5410e37`) define `FIRMWARE_VERSION 4`. Um motor de fábrica pode ter V2 (sem `0x7060`), V3 ou V4. **Versão do RollerCAN desta bancada:** anterior ao V3, com comportamento idêntico ao da V2 publicada (inferido por quadros em 2026-12-28; ver [experimento](../experiments/2026-12-28-bancada-12v.md)).
 - **Mapa de bits de falha:** o PDF lista "bit16 sobretensão, bit17 travamento, bit18 fora de faixa" (com um "bit18" duplicado no texto); o doc V3.1 confirma bit16/17/18. O firmware segue o V3.1.
 - **Exemplo oficial `motor.ino`:** chama `setSaveFlash` e `setMotorID` (grava flash e altera o ID) e executa movimentos sem confirmação. **Não deve ser usado nesta bancada** sem adaptação.

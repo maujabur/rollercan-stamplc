@@ -17,6 +17,16 @@ static bool timingFor(uint32_t bps, twai_timing_config_t& t) {
   }
 }
 
+// Formato: "T> 110000A8 x 8 | 60 70 00 00 00 00 00 00" (x = estendido, s = padrão, r = RTR).
+void TwaiBus::traceFrame(char dir, char tag, uint32_t id, bool extd, bool rtr, uint8_t dlc, const uint8_t* data) {
+  if (!trace_ || !traceOut_) return;
+  char buf[96];
+  int n = snprintf(buf, sizeof buf, "%c%c%c %08lX %c%s %u |", dir, dir == 'T' ? '>' : '<', tag, (unsigned long)id,
+                   extd ? 'x' : 's', rtr ? "r" : "", dlc);
+  for (uint8_t i = 0; i < dlc && i < 8 && n < (int)sizeof buf - 4; ++i) n += snprintf(buf + n, sizeof buf - n, " %02X", data[i]);
+  traceOut_(buf);
+}
+
 bool TwaiBus::install(uint32_t bps) {
   twai_timing_config_t timing;
   if (!timingFor(bps, timing)) return false;
@@ -83,6 +93,7 @@ BusErr TwaiBus::transact(const proto::Frame& req, const proto::Match& m, proto::
 
   twai_message_t rx;
   while (twai_receive(&rx, 0) == ESP_OK) {  // descarta respostas antigas
+    traceFrame('R', '~', rx.identifier, rx.extd, rx.rtr, rx.data_length_code, rx.data);
   }
 
   twai_message_t tx = {};
@@ -96,18 +107,21 @@ BusErr TwaiBus::transact(const proto::Frame& req, const proto::Match& m, proto::
     return BusErr::TxFail;
   }
   ++framesTx_;
+  traceFrame('T', ' ', tx.identifier, true, false, tx.data_length_code, tx.data);
 
   const uint32_t start = millis();
   for (;;) {
     uint32_t elapsed = millis() - start;
     if (elapsed >= timeoutMs) break;
     if (twai_receive(&rx, pdMS_TO_TICKS(timeoutMs - elapsed)) != ESP_OK) break;
-    if (!rx.extd || rx.rtr || rx.data_length_code != 8) continue;
     proto::Frame f;
     f.id = rx.identifier;
     f.len = rx.data_length_code;
-    memcpy(f.data, rx.data, 8);
-    if (proto::matches(m, f)) {
+    memset(f.data, 0, 8);
+    memcpy(f.data, rx.data, rx.data_length_code <= 8 ? rx.data_length_code : 8);
+    const bool ok = rx.extd && !rx.rtr && rx.data_length_code == 8 && proto::matches(m, f);
+    traceFrame('R', ok ? '+' : '-', rx.identifier, rx.extd, rx.rtr, rx.data_length_code, rx.data);
+    if (ok) {
       ++framesRx_;
       reply = f;
       return BusErr::Ok;

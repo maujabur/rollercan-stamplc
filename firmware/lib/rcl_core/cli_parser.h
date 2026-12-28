@@ -30,12 +30,14 @@ enum class Cmd : uint8_t {
   Ping,
   Target,
   Watchdog,
+  Trace,
 };
 
 enum class Sub : uint8_t {
   None,       // consulta (sem argumento) ou forma simples com valor
   Set,        // ENCODER SET <n>
-  Off,        // MONITOR OFF, WATCHDOG OFF
+  Off,        // MONITOR OFF, WATCHDOG OFF, TRACE OFF
+  On,         // TRACE ON
   Scan,       // BITRATE SCAN
   Current,    // LIMIT CURRENT <mA>
   Speed,      // LIMIT SPEED <rpm> | PID SPEED

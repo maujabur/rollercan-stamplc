@@ -43,6 +43,7 @@ const char* const kOverview[] = {
     "  TARGET [<id>]        motor CAN ID the host talks to (default 0xA8)",
     "  BITRATE [<bps>|SCAN] host CAN bitrate: 1000000, 500000, 125000",
     "  CLEAR                release stall lock (does not re-enable)                    alias: CLR",
+    "  TRACE [ON|OFF]       print every CAN frame sent/received (diagnostics)         alias: TR",
     "",
     "More: HELP UNITS | HELP SAFETY | HELP EXAMPLES | HELP CMD",
     nullptr,

@@ -9,7 +9,7 @@
 ## Compilar e testar
 
 ```sh
-pio test -e native     # 43 testes no host, sem hardware
+pio test -e native     # 49 testes no host, sem hardware
 pio run -e stamplc     # firmware -> .pio/build/stamplc/firmware.bin
 ```
 

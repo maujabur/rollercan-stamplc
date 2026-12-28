@@ -12,11 +12,13 @@ Execução manual, **sem carga mecânica, sob supervisão**. Registre a saída d
 
 ## 1. Sem movimento
 
+Nesta bancada (2026-12-28), o motor tem firmware anterior ao V3: `INFO` mostra `motor.fw_version=legacy(<V3)` e `STATUS`/`ERRORS` mostram `fault=unknown` com a saída OFF. Isso é esperado.
+
 ```
-INFO          -> host.supply_V entre 6 e 16; motor.link=RESPONDING; anotar motor.fw_version, device_id, uid
+INFO          -> host.supply_V entre 6 e 16; motor.link=RESPONDING; anotar motor.fw_version
 PING
 STATUS        -> link=UP output=OFF; anotar vin_V, temp_C, modo
-ERRORS        -> fault=none
+ERRORS        -> fault=none (firmware legado: fault=unknown)
 PID           -> anotar os ganhos de fábrica
 CAN           -> bus_errors deve parar de crescer
 ```

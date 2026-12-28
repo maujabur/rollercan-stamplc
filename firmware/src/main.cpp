@@ -37,6 +37,7 @@ static void handleLine() {
 
 void setup() {
   board::init();
+  gBus.setTraceOut(service::printLine);
   if (!gBus.begin(board::kCanTx, board::kCanRx, 1000000)) {
     delay(200);
     service::printLine("! CAN_INIT_FAILED TWAI driver could not start; commands will report LINK errors");

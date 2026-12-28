@@ -14,11 +14,17 @@ class TwaiBus : public rcl::IBus {
   void diag(rcl::BusDiag& out) override;
   uint32_t nowMs() const override;
   uint32_t nowUs() const override;
+  void setTrace(bool on) override { trace_ = on; }
+  bool trace() const override { return trace_; }
+  void setTraceOut(void (*fn)(const char*)) { traceOut_ = fn; }
 
  private:
   bool install(uint32_t bps);
   void uninstall();
   void abortPending();
+  void traceFrame(char dir, char tag, uint32_t id, bool extd, bool rtr, uint8_t dlc, const uint8_t* data);
+  bool trace_ = false;
+  void (*traceOut_)(const char*) = nullptr;
 
   int tx_ = -1, rx_ = -1;
   uint32_t bps_ = 0;
