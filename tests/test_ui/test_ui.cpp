@@ -81,7 +81,7 @@ struct Rig {
   // Menu: posiciona o cursor no item com o rótulo e seleciona.
   void menuSelect(const char* label) {
     TEST_ASSERT_EQUAL((int)Mode::Menu, (int)ui.mode());
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 10; ++i) {
       View v = view();
       for (auto& l : v.lines)
         if (l.style == Style::Cursor && strstr(l.text, label)) {
@@ -194,7 +194,7 @@ void test_navigation_is_circular_and_sends_nothing() {
   TEST_ASSERT_EQUAL((int)Screen::Diag, (int)r.ui.screen());
   r.click(Btn::C);
   TEST_ASSERT_EQUAL((int)Screen::Status, (int)r.ui.screen());
-  r.click(Btn::C, 6);  // volta inteira
+  r.click(Btn::C, static_cast<int>(Screen::Count));  // volta inteira
   TEST_ASSERT_EQUAL((int)Screen::Status, (int)r.ui.screen());
   TEST_ASSERT_TRUE(r.sent.empty());
   TEST_ASSERT_TRUE(r.bus.writes.empty());
@@ -649,6 +649,264 @@ void test_output_badge_always_present_during_edit() {
   TEST_ASSERT_EQUAL((int)Mode::Edit, (int)r.view().mode);
 }
 
+// ------------------------------------------------------------------ Missão 002A: zero, REL/ABS e limites
+
+static std::string lineWith(const View& v, const char* sub) {
+  for (auto& l : v.lines)
+    if (strstr(l.text, sub)) return l.text;
+  return "";
+}
+
+void test_position_screen_abs_turns_and_rel_unavailable() {
+  Rig r;
+  r.bus.r(kPActPosition) = 38764300;  // 387643 graus
+  r.bus.t += 300;
+  r.tick();
+  r.goTo(Screen::Position);
+  View v = r.view();
+  TEST_ASSERT_TRUE(r.viewHas("ABS 387643.00 deg"));
+  TEST_ASSERT_TRUE(r.viewHas("1076 rev + 283.00"));
+  TEST_ASSERT_TRUE(r.viewHas("REL n/a (zero: boot)"));
+  TEST_ASSERT_TRUE(r.viewHas("cmd ABS"));
+}
+
+void test_zero_from_display_needs_confirmation_and_output_off() {
+  Rig r;
+  r.bus.r(kPActPosition) = 12345;
+  r.bus.t += 300;
+  r.tick();
+  r.goTo(Screen::Position);
+  r.click(Btn::B);
+  r.menuSelect("ZERO");
+  TEST_ASSERT_EQUAL((int)Mode::Confirm, (int)r.ui.mode());
+  r.click(Btn::B);  // NO (padrão)
+  TEST_ASSERT_FALSE(r.s().zeroValid);
+  r.click(Btn::B);
+  r.menuSelect("ZERO");
+  r.confirmYes();
+  TEST_ASSERT_EQUAL_STRING("ZERO", r.sent.back().c_str());
+  TEST_ASSERT_TRUE(r.s().zeroValid);
+  TEST_ASSERT_EQUAL_INT32(12345, r.s().zeroAbs);
+  r.bus.t += 300;
+  r.tick();
+  TEST_ASSERT_TRUE(r.viewHas("REL 0.00 deg"));
+  // com a saída ON, ZERO e ZERO CLEAR ficam indisponíveis
+  r.serialCmd("MODE POSITION");
+  r.serialCmd("ENABLE");
+  r.click(Btn::B);
+  size_t before = r.sent.size();
+  r.menuSelect("ZERO CLEAR");
+  TEST_ASSERT_EQUAL((int)before, (int)r.sent.size());
+  TEST_ASSERT_TRUE(r.viewHas("needs output OFF"));
+  TEST_ASSERT_TRUE(r.s().zeroValid);
+}
+
+void test_rel_edit_is_default_with_zero_and_abs_is_explicit() {
+  Rig r;
+  r.bus.r(kPActPosition) = 500000;  // 5000 graus
+  r.bus.t += 300;
+  r.tick();
+  r.serialCmd("ZERO");
+  r.serialCmd("LIMIT CENTER 90");
+  r.enableIn(Screen::Position, MotorMode::Position);
+  TEST_ASSERT_TRUE(r.s().output == Output::On);
+  r.click(Btn::B);
+  r.menuSelect("SET REL");
+  TEST_ASSERT_EQUAL((int)UiModel::Target::PosRel, (int)r.ui.target());
+  TEST_ASSERT_EQUAL_INT32(0, r.ui.editValue());
+  r.click(Btn::C, 10);  // +10 graus REL
+  r.click(Btn::B);
+  r.click(Btn::B);      // APPLY
+  TEST_ASSERT_EQUAL_STRING("RPOS 10.00", r.sent.back().c_str());
+  TEST_ASSERT_EQUAL_INT32(501000, r.bus.r(kPPosition));
+  // opção explícita: USE ABS
+  r.click(Btn::B);
+  r.menuSelect("USE ABS");
+  TEST_ASSERT_FALSE(r.ui.coordRel());
+  TEST_ASSERT_EQUAL((int)Mode::Menu, (int)r.ui.mode());  // o menu continua aberto após alternar
+  r.menuSelect("SET ABS");
+  TEST_ASSERT_EQUAL((int)UiModel::Target::PosAbs, (int)r.ui.target());
+  TEST_ASSERT_EQUAL_INT32(501000, r.ui.editValue());
+  r.click(Btn::A, 5);
+  r.click(Btn::B);
+  r.click(Btn::B);
+  TEST_ASSERT_EQUAL_STRING("POSITION 5005.00", r.sent.back().c_str());
+}
+
+void test_rel_edit_unavailable_without_zero() {
+  Rig r;
+  r.enableIn(Screen::Position, MotorMode::Position);
+  r.click(Btn::B);
+  r.menuSelect("SET ABS");  // sem zero, só ABS
+  TEST_ASSERT_EQUAL((int)UiModel::Target::PosAbs, (int)r.ui.target());
+  r.click(Btn::B);
+  r.click(Btn::C, 2);
+  r.click(Btn::B);  // CANCEL
+  r.click(Btn::B);
+  r.menuSelect("USE REL");
+  TEST_ASSERT_TRUE(r.viewHas("no ZERO: absolute only"));
+}
+
+void test_limits_screen_edit_needs_output_off_and_confirmation() {
+  Rig r;
+  r.goTo(Screen::Limits);
+  TEST_ASSERT_TRUE(r.viewHas("I lim 300.00 mA"));
+  r.click(Btn::B);
+  r.menuSelect("SET I LIM");
+  r.ev(Btn::A, EvType::Chord);  // passo 1 -> 10 mA (A+C também funciona aqui)
+  r.click(Btn::A, 10);          // 300 - 100 = 200 mA
+  TEST_ASSERT_EQUAL_INT32(20000, r.ui.editValue());
+  r.click(Btn::B);
+  r.click(Btn::B);  // APPLY -> confirmação
+  TEST_ASSERT_EQUAL((int)Mode::Confirm, (int)r.ui.mode());
+  TEST_ASSERT_TRUE(r.viewHas("LIMIT CURRENT 200.00"));
+  r.click(Btn::B);  // NO
+  TEST_ASSERT_EQUAL_INT32(30000, r.s().limits.currentMax);
+  r.click(Btn::B);
+  r.menuSelect("SET I LIM");
+  r.click(Btn::A, 100);
+  r.click(Btn::B);
+  r.click(Btn::B);
+  r.confirmYes();
+  TEST_ASSERT_EQUAL_INT32(20000, r.s().limits.currentMax);  // 300 - 100 x 1 mA
+  TEST_ASSERT_TRUE(r.lastResult.rfind("OK", 0) == 0);
+  // saída ON: bloqueado
+  r.serialCmd("ENABLE");
+  r.click(Btn::B);
+  size_t before = r.sent.size();
+  r.menuSelect("SET POS MIN");
+  TEST_ASSERT_EQUAL((int)before, (int)r.sent.size());
+  TEST_ASSERT_EQUAL((int)Mode::Menu, (int)r.ui.mode());
+  TEST_ASSERT_TRUE(r.viewHas("LIMITS need output OFF"));
+}
+
+void test_center_limits_from_display() {
+  Rig r;
+  r.bus.r(kPActPosition) = 1000000;
+  r.bus.t += 300;
+  r.tick();
+  r.goTo(Screen::Limits);
+  r.click(Btn::B);
+  r.menuSelect("CENTER");
+  TEST_ASSERT_TRUE(r.viewHas("CENTER needs a valid ZERO"));
+  r.menuSelect("BACK");
+  r.serialCmd("ZERO");
+  r.click(Btn::B);
+  r.menuSelect("CENTER");
+  TEST_ASSERT_EQUAL((int)UiModel::Target::CenterHalf, (int)r.ui.target());
+  TEST_ASSERT_EQUAL_INT32(0, r.ui.editValue());  // largura explícita
+  r.click(Btn::B);
+  r.click(Btn::B);  // APPLY com 0: recusado localmente, continua no menu de edição
+  TEST_ASSERT_TRUE(r.viewHas("half width > 0"));
+  TEST_ASSERT_EQUAL((int)Mode::EditMenu, (int)r.ui.mode());
+  r.click(Btn::C);  // cursor -> STEP
+  r.click(Btn::B);  // STEP: passo 1 -> 10 graus e volta a editar
+  TEST_ASSERT_EQUAL((int)Mode::Edit, (int)r.ui.mode());
+  r.click(Btn::C, 9);  // 90 graus
+  TEST_ASSERT_EQUAL_INT32(9000, r.ui.editValue());
+  r.click(Btn::B);
+  r.click(Btn::B);  // APPLY -> confirmação com os limites resultantes
+  TEST_ASSERT_TRUE(r.viewHas("LIMIT CENTER 90.00"));
+  TEST_ASSERT_TRUE(r.viewHas("abs 9910.00..10090.00"));
+  TEST_ASSERT_TRUE(r.viewHas("rel -90.00..90.00"));
+  r.confirmYes();
+  TEST_ASSERT_EQUAL_INT32(991000, r.s().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(1009000, r.s().limits.posMax);
+}
+
+void test_new_zero_keeps_absolute_limits_in_display() {
+  Rig r;
+  r.bus.r(kPActPosition) = 0;
+  r.bus.t += 300;
+  r.tick();
+  r.serialCmd("ZERO");
+  r.serialCmd("LIMIT CENTER 45");
+  r.bus.r(kPActPosition) = 2000;
+  r.serialCmd("ZERO");
+  r.goTo(Screen::Limits);
+  TEST_ASSERT_TRUE(r.viewHas("POS min -45.00 ABS"));
+  TEST_ASSERT_TRUE(r.viewHas("POS max 45.00 ABS"));
+  TEST_ASSERT_TRUE(r.viewHas("REL -65.00..25.00"));
+}
+
+void test_limit_edit_started_before_zero_change_is_stale() {
+  Rig r;
+  r.serialCmd("ZERO");
+  r.goTo(Screen::Limits);
+  r.click(Btn::B);
+  r.menuSelect("SET POS MIN REL");
+  r.click(Btn::C, 3);
+  r.bus.r(kPActPosition) = 50000;
+  r.serialCmd("ZERO");  // referência alterada pela serial
+  TEST_ASSERT_TRUE(r.ui.editStale());
+  r.click(Btn::B);
+  TEST_ASSERT_FALSE(r.viewHas("APPLY"));
+  // corrida: pedido montado antes da troca de referência -> ERR CONFLICT
+  r.click(Btn::B);  // RELOAD (zero ainda válido)
+  r.click(Btn::C);
+  r.click(Btn::B);   // EditMenu
+  r.click(Btn::B);   // APPLY -> confirmação (presa à revisão da edição)
+  TEST_ASSERT_EQUAL((int)Mode::Confirm, (int)r.ui.mode());
+  r.click(Btn::C);
+  Request q = r.ui.onEvent(Event{Btn::B, EvType::Click, 0}, r.s(), r.now());
+  TEST_ASSERT_TRUE(q.submit);
+  r.serialCmd("ZERO CLEAR");
+  r.submit(q);
+  TEST_ASSERT_TRUE(r.lastResult.rfind("ERR CONFLICT", 0) == 0);
+}
+
+void test_rel_edit_cancelled_when_zero_invalidated() {
+  Rig r;
+  r.serialCmd("ZERO");
+  r.serialCmd("LIMIT CENTER 90");
+  r.enableIn(Screen::Position, MotorMode::Position);
+  r.click(Btn::B);
+  r.menuSelect("SET REL");
+  r.click(Btn::C, 4);
+  r.bus.down = true;
+  for (int i = 0; i < 6; ++i) {
+    r.bus.t += 300;
+    r.tick();
+  }
+  TEST_ASSERT_EQUAL((int)Mode::Nav, (int)r.ui.mode());
+  TEST_ASSERT_FALSE(r.s().zeroValid);
+  r.bus.down = false;
+  r.bus.t += 2000;
+  r.tick();
+  TEST_ASSERT_TRUE(r.viewHas("REL n/a (zero: link lost)"));
+  View v = r.view();
+  TEST_ASSERT_EQUAL((int)Style::Warn, (int)v.lines[2].style);
+  TEST_ASSERT_FALSE(r.s().zeroValid);  // não restaurado
+}
+
+void test_enable_refused_outside_window_from_display() {
+  Rig r;
+  r.bus.mode = 2;
+  r.bus.r(kPActPosition) = 500000;  // fora de +-3600
+  r.bus.t += 300;
+  r.tick();
+  r.goTo(Screen::Position);
+  r.click(Btn::B);
+  r.menuSelect("ENABLE");
+  r.confirmYes();
+  TEST_ASSERT_TRUE(r.lastResult.rfind("ERR RANGE", 0) == 0);
+  TEST_ASSERT_FALSE(r.bus.output);
+  TEST_ASSERT_TRUE(r.viewHas("ERR RANGE"));
+}
+
+void test_long_menu_scrolls_and_disable_still_works() {
+  Rig r;
+  r.serialCmd("MODE POSITION");
+  r.serialCmd("ENABLE");
+  r.goTo(Screen::Position);
+  r.click(Btn::B);
+  r.click(Btn::C, 7);  // último item (BACK)
+  TEST_ASSERT_TRUE(r.viewHas("> BACK"));
+  TEST_ASSERT_TRUE(r.viewHas("item 8/8"));
+  r.ev(Btn::B, EvType::LongHold);
+  TEST_ASSERT_FALSE(r.bus.output);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_debounce_ignores_glitch_and_clicks_on_release);
@@ -688,5 +946,16 @@ int main() {
   RUN_TEST(test_diag_screen_shows_counters_and_versions);
   RUN_TEST(test_leftover_motor_targets_are_shown_not_assumed_zero);
   RUN_TEST(test_output_badge_always_present_during_edit);
+  RUN_TEST(test_position_screen_abs_turns_and_rel_unavailable);
+  RUN_TEST(test_zero_from_display_needs_confirmation_and_output_off);
+  RUN_TEST(test_rel_edit_is_default_with_zero_and_abs_is_explicit);
+  RUN_TEST(test_rel_edit_unavailable_without_zero);
+  RUN_TEST(test_limits_screen_edit_needs_output_off_and_confirmation);
+  RUN_TEST(test_center_limits_from_display);
+  RUN_TEST(test_new_zero_keeps_absolute_limits_in_display);
+  RUN_TEST(test_limit_edit_started_before_zero_change_is_stale);
+  RUN_TEST(test_rel_edit_cancelled_when_zero_invalidated);
+  RUN_TEST(test_enable_refused_outside_window_from_display);
+  RUN_TEST(test_long_menu_scrolls_and_disable_still_works);
   return UNITY_END();
 }

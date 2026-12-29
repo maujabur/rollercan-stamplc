@@ -1,5 +1,15 @@
 # Changelog (firmware de bancada)
 
+## 0.4.0 (2026-12-29), Missão 002A
+- Referência de posição relativa só no host: `ZERO`, `ZERO CLEAR`, `ZERO STATUS` (ZERO/CLEAR exigem a saída OFF confirmada por leitura, enlace ativo e posição medida na hora). Nunca escrita no motor; não altera alvo nem limites.
+- `RPOS [<deg>]`: posição relativa ao zero, convertida para absoluta; `ERR NO_ZERO` sem referência válida. `POSITION` continua absoluto.
+- `LIMIT RPOS <min> <max>` e `LIMIT CENTER <half>`: janela definida em relativo e guardada em absoluto (um novo ZERO não desloca os limites).
+- Invalidação do zero: boot, perda do enlace, mudança de TARGET e de BITRATE, com `! ZERO_INVALIDATED <motivo>`; a recuperação do enlace não restaura a referência.
+- Posição em voltas + ângulo residual (`STATUS`, `POSITION`, `ZERO STATUS` e display).
+- Display: tela LIMITS (corrente, posição mín./máx., CENTER LIMITS; só com a saída OFF e confirmação); tela POSITION com ABS, voltas + residual e REL; edição REL por padrão com zero válido e `USE ABS` explícito; ZERO e ZERO CLEAR com confirmação; menus longos com rolagem.
+- `READ <0x70xx>`: leitura de diagnóstico (somente 0x11).
+- Gesto A+C (0.3.3) consolidado; vale também na edição de limites.
+
 ## 0.3.3 (2026-12-29)
 - Interface local: **A+C juntos troca o passo** durante a edição, sem sair dela. Antes, cada troca exigia B → STEP → B e devolvia à edição com o menu fechado; ir de 1 para 0,01 custava 6 cliques (observação do operador). O item STEP do menu continua disponível.
 

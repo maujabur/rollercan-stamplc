@@ -291,6 +291,9 @@ void Controller::execute(const ParseResult& pr, LineSink& out) {
     case Cmd::Target: cmdTarget(c, out); break;
     case Cmd::Watchdog: cmdWatchdog(c, out); break;
     case Cmd::Trace: cmdTrace(c, out); break;
+    case Cmd::Zero: cmdZero(c, out); break;
+    case Cmd::RPos: cmdRPos(c, out); break;
+    case Cmd::Read: cmdRead(c, out); break;
     case Cmd::None: break;
   }
 }
@@ -364,7 +367,12 @@ void Controller::cmdStatus(LineSink& out) {
   if (drv_.read(kPSpeed, v) == DErr::Ok) reply(out, "speed.target_rpm=%s", Cs(v).b);
   if (drv_.read(kPActSpeed, v) == DErr::Ok) reply(out, "speed.actual_rpm=%s", Cs(v).b);
   if (drv_.read(kPPosition, v) == DErr::Ok) reply(out, "position.target_deg=%s", Cs(v).b);
-  if (drv_.read(kPActPosition, v) == DErr::Ok) reply(out, "position.actual_deg=%s", Cs(v).b);
+  if (drv_.read(kPActPosition, v) == DErr::Ok) {
+    reply(out, "position.actual_deg=%s", Cs(v).b);
+    positionLines(out, "position.actual", v);
+  }
+  if (s_.zeroValid) reply(out, "zero.valid=yes zero.abs_deg=%s", Cs(s_.zeroAbs).b);
+  else reply(out, "zero.valid=no zero.reason=%s", s_.zeroReason);
   if (drv_.read(kPCurrent, v) == DErr::Ok) reply(out, "current.target_mA=%s", Cs(v).b);
   if (drv_.read(kPActCurrent, v) == DErr::Ok) reply(out, "current.actual_mA=%s", Cs(v).b);
   if (drv_.read(kPVin, v) == DErr::Ok)
@@ -424,6 +432,7 @@ void Controller::cmdSetpoint(const Command& c, LineSink& out) {
     if (e == DErr::Ok) e = drv_.read(actIdx, a);
     if (e != DErr::Ok) return linkFail(out, name, e);
     reply(out, "%s.target_%s=%s %s.actual_%s=%s", name, unit, Cs(t).b, name, unit, Cs(a).b);
+    if (isPos) positionLines(out, "position.actual", a);
     ok(out);
     return;
   }
@@ -570,10 +579,25 @@ void Controller::cmdMonitor(const Command& c, LineSink& out) {
   ok(out);
 }
 
+// Janela de posição em coordenadas absolutas (sempre o que fica guardado). Valida ordem e tetos.
+bool Controller::setPositionWindow(int32_t lo, int32_t hi, LineSink& out) {
+  if (lo >= hi || lo < kCeilingLimits.posMin || hi > kCeilingLimits.posMax) {
+    error(out, "RANGE", "need min < max within %s..%s deg (absolute); requested %s..%s", Cs(kCeilingLimits.posMin).b,
+          Cs(kCeilingLimits.posMax).b, Cs(lo).b, Cs(hi).b);
+    return false;
+  }
+  s_.limits.posMin = lo;
+  s_.limits.posMax = hi;
+  return true;
+}
+
 void Controller::cmdLimit(const Command& c, LineSink& out) {
   if (!c.hasValue) {
     reply(out, "limits.speed_rpm=%s limits.current_mA=%s limits.position_deg=%s..%s", Cs(s_.limits.speedMax).b,
           Cs(s_.limits.currentMax).b, Cs(s_.limits.posMin).b, Cs(s_.limits.posMax).b);
+    int32_t rlo, rhi;
+    if (s_.zeroValid && absToRel(s_.zeroAbs, s_.limits.posMin, rlo) && absToRel(s_.zeroAbs, s_.limits.posMax, rhi))
+      reply(out, "limits.position_rel_deg=%s..%s (zero at abs %s)", Cs(rlo).b, Cs(rhi).b, Cs(s_.zeroAbs).b);
     reply(out, "ceilings.speed_rpm=%s ceilings.current_mA=%s ceilings.position_deg=%s..%s (compile-time)",
           Cs(kCeilingLimits.speedMax).b, Cs(kCeilingLimits.currentMax).b, Cs(kCeilingLimits.posMin).b,
           Cs(kCeilingLimits.posMax).b);
@@ -589,11 +613,25 @@ void Controller::cmdLimit(const Command& c, LineSink& out) {
     if (c.v1 <= 0 || c.v1 > kCeilingLimits.speedMax)
       return error(out, "RANGE", "speed limit must be >0 and <= %s rpm", Cs(kCeilingLimits.speedMax).b);
     s_.limits.speedMax = c.v1;
+  } else if (c.sub == Sub::Position) {
+    if (!setPositionWindow(c.v1, c.v2, out)) return;
   } else {
-    if (c.v1 >= c.v2 || c.v1 < kCeilingLimits.posMin || c.v2 > kCeilingLimits.posMax)
-      return error(out, "RANGE", "need min < max within %s..%s deg", Cs(kCeilingLimits.posMin).b, Cs(kCeilingLimits.posMax).b);
-    s_.limits.posMin = c.v1;
-    s_.limits.posMax = c.v2;
+    // RPOS e CENTER: definidos em relação ao zero, convertidos UMA vez e guardados em absoluto.
+    if (!s_.zeroValid) return error(out, "NO_ZERO", "no valid position reference (%s); send ZERO first", s_.zeroReason);
+    int32_t lo, hi;
+    if (c.sub == Sub::Center) {
+      if (c.v1 <= 0) return error(out, "RANGE", "half width must be > 0");
+      if (!relToAbs(s_.zeroAbs, -c.v1, lo) || !relToAbs(s_.zeroAbs, c.v1, hi))
+        return error(out, "RANGE", "window not representable around zero %s", Cs(s_.zeroAbs).b);
+    } else {
+      if (!relToAbs(s_.zeroAbs, c.v1, lo) || !relToAbs(s_.zeroAbs, c.v2, hi))
+        return error(out, "RANGE", "relative limits not representable around zero %s", Cs(s_.zeroAbs).b);
+    }
+    if (!setPositionWindow(lo, hi, out)) return;
+    int32_t rlo, rhi;
+    absToRel(s_.zeroAbs, lo, rlo);
+    absToRel(s_.zeroAbs, hi, rhi);
+    reply(out, "limits.position_rel_deg=%s..%s (zero at abs %s)", Cs(rlo).b, Cs(rhi).b, Cs(s_.zeroAbs).b);
   }
   reply(out, "limits.speed_rpm=%s limits.current_mA=%s limits.position_deg=%s..%s (applied at next ENABLE)",
         Cs(s_.limits.speedMax).b, Cs(s_.limits.currentMax).b, Cs(s_.limits.posMin).b, Cs(s_.limits.posMax).b);
@@ -684,6 +722,7 @@ void Controller::cmdTarget(const Command& c, LineSink& out) {
     return error(out, "RANGE", "0x%02lX is reserved (host 0x%02X, discovery 0xFE, 0xFF)", (unsigned long)c.u, kHostId);
   if (s_.output == Output::On) return error(out, "STATE", "output is enabled; DISABLE before changing TARGET");
   drv_.setTarget(static_cast<uint8_t>(c.u));
+  invalidateZero(&out, "target changed");
   s_.target = drv_.target();
   s_.link = Link::Unknown;
   s_.output = Output::Unknown;
@@ -709,6 +748,99 @@ void Controller::cmdTrace(const Command& c, LineSink& out) {
   ok(out);
 }
 
+// ---------------------------------------------------------------- Missão 002A: referência relativa
+
+void Controller::invalidateZero(LineSink* out, const char* reason) {
+  if (!s_.zeroValid) return;
+  s_.zeroValid = false;
+  snprintf(s_.zeroReason, sizeof s_.zeroReason, "%s", reason);
+  if (out) event(*out, "ZERO_INVALIDATED %s (reference removed; limits unchanged, absolute)", reason);
+}
+
+// Linhas de posição: absoluta, voltas + residual e, com referência válida, relativa.
+void Controller::positionLines(LineSink& out, const char* prefix, int32_t absC) {
+  int32_t turns, resid, rel;
+  turnsResidual(absC, turns, resid);
+  if (s_.zeroValid && absToRel(s_.zeroAbs, absC, rel))
+    reply(out, "%s_abs_deg=%s %s_turns=%ld %s_residual_deg=%s %s_rel_deg=%s", prefix, Cs(absC).b, prefix,
+          static_cast<long>(turns), prefix, Cs(resid).b, prefix, Cs(rel).b);
+  else
+    reply(out, "%s_abs_deg=%s %s_turns=%ld %s_residual_deg=%s %s_rel_deg=n/a", prefix, Cs(absC).b, prefix,
+          static_cast<long>(turns), prefix, Cs(resid).b, prefix);
+}
+
+void Controller::cmdZero(const Command& c, LineSink& out) {
+  if (c.sub == Sub::Status) {
+    if (s_.zeroValid) reply(out, "zero.valid=yes zero.abs_deg=%s", Cs(s_.zeroAbs).b);
+    else reply(out, "zero.valid=no zero.reason=%s", s_.zeroReason);
+    int32_t pos;
+    if (s_.link == Link::Up && drv_.read(kPActPosition, pos) == DErr::Ok) positionLines(out, "position.actual", pos);
+    else reply(out, "position.actual=n/a");
+    ok(out);
+    return;
+  }
+  // ZERO e ZERO CLEAR: saída OFF confirmada por leitura e enlace ativo.
+  if (s_.link != Link::Up) return error(out, "LINK", "ZERO needs an active link (link is %s)", linkName(s_.link));
+  bool on = true;
+  DErr e = readOutput(on);
+  if (e != DErr::Ok) return linkFail(out, "ZERO (cannot confirm output is OFF)", e);
+  if (on) {
+    s_.output = Output::On;
+    return error(out, "STATE", "output is enabled; send DISABLE before ZERO / ZERO CLEAR");
+  }
+  s_.output = Output::Off;
+  if (c.sub == Sub::Clear) {
+    const bool had = s_.zeroValid;
+    s_.zeroValid = false;
+    snprintf(s_.zeroReason, sizeof s_.zeroReason, "cleared");
+    reply(out, "zero.valid=no (%s); limits unchanged (absolute)", had ? "removed" : "was not set");
+    ok(out);
+    return;
+  }
+  // Define: posição medida agora (leitura nova, não a telemetria em cache). Nenhuma escrita no motor.
+  int32_t pos;
+  e = drv_.read(kPActPosition, pos);
+  if (e != DErr::Ok) return linkFail(out, "ZERO (position readback)", e);
+  s_.zeroAbs = pos;
+  s_.zeroValid = true;
+  s_.zeroReason[0] = '\0';
+  reply(out, "zero.valid=yes zero.abs_deg=%s (host-only reference; motor target and limits unchanged)", Cs(pos).b);
+  int32_t rlo, rhi;
+  if (absToRel(pos, s_.limits.posMin, rlo) && absToRel(pos, s_.limits.posMax, rhi))
+    reply(out, "limits.position_deg=%s..%s abs = %s..%s rel", Cs(s_.limits.posMin).b, Cs(s_.limits.posMax).b, Cs(rlo).b,
+          Cs(rhi).b);
+  ok(out);
+}
+
+void Controller::cmdRPos(const Command& c, LineSink& out) {
+  if (!s_.zeroValid) return error(out, "NO_ZERO", "no valid position reference (%s); send ZERO first", s_.zeroReason);
+  if (!c.hasValue) {
+    int32_t t, a, rt, ra;
+    DErr e = drv_.read(kPPosition, t);
+    if (e == DErr::Ok) e = drv_.read(kPActPosition, a);
+    if (e != DErr::Ok) return linkFail(out, "RPOS", e);
+    if (!absToRel(s_.zeroAbs, t, rt) || !absToRel(s_.zeroAbs, a, ra)) return error(out, "RANGE", "relative value not representable");
+    reply(out, "rpos.target_rel_deg=%s rpos.actual_rel_deg=%s zero.abs_deg=%s", Cs(rt).b, Cs(ra).b, Cs(s_.zeroAbs).b);
+    ok(out);
+    return;
+  }
+  int32_t absTarget;
+  if (!relToAbs(s_.zeroAbs, c.v1, absTarget)) return error(out, "RANGE", "relative target not representable");
+  reply(out, "rpos.target_rel_deg=%s -> abs %s (zero %s)", Cs(c.v1).b, Cs(absTarget).b, Cs(s_.zeroAbs).b);
+  Command a = c;
+  a.cmd = Cmd::Position;
+  a.v1 = absTarget;
+  cmdSetpoint(a, out);  // mesmas regras do POSITION absoluto (saída ON, modo, janela absoluta)
+}
+
+void Controller::cmdRead(const Command& c, LineSink& out) {
+  int32_t v;
+  DErr e = drv_.read(static_cast<uint16_t>(c.u), v);
+  if (e != DErr::Ok) return linkFail(out, "READ", e);
+  reply(out, "param.0x%04lX=%ld (raw, read-only diagnostic)", static_cast<unsigned long>(c.u), static_cast<long>(v));
+  ok(out);
+}
+
 void Controller::cmdBitrate(const Command& c, LineSink& out) {
   if (!c.hasValue) {
     reply(out, "host.bitrate=%lu (motor options: 1000000, 500000, 125000)", (unsigned long)bus_.bitrate());
@@ -721,6 +853,7 @@ void Controller::cmdBitrate(const Command& c, LineSink& out) {
     static const uint32_t rates[] = {1000000, 500000, 125000};
     for (uint32_t r : rates) {
       if (!bus_.setBitrate(r)) continue;
+      if (r != original) invalidateZero(&out, "bitrate changed");
       if (drv_.ping() == DErr::Ok) {
         s_.link = Link::Up;
         reply(out, "found motor 0x%02X at %lu bit/s (host bitrate set to it; motor unchanged)", drv_.target(),
@@ -734,6 +867,7 @@ void Controller::cmdBitrate(const Command& c, LineSink& out) {
   }
   if (!bitrateAllowed(c.u)) return error(out, "RANGE", "bitrate must be 1000000, 500000 or 125000");
   if (!bus_.setBitrate(c.u)) return error(out, "INTERNAL", "cannot reconfigure TWAI driver");
+  if (c.u != original) invalidateZero(&out, "bitrate changed");
   reply(out, "host.bitrate=%lu (the motor's bitrate is not changed by this command)", (unsigned long)c.u);
   if (drv_.ping() == DErr::Ok) {
     s_.link = Link::Up;
@@ -795,6 +929,7 @@ void Controller::healthCheck(LineSink& out) {
     if (s_.failStreak >= (uint32_t)kLostAfterFailures && s_.link != Link::Lost) {
       bool wasOn = s_.output == Output::On;
       s_.link = Link::Lost;
+      invalidateZero(&out, "link lost");
       if (wasOn || s_.output == Output::Unknown) s_.output = Output::Unknown;
       event(out, "LINK_LOST no reply from 0x%02X; host cannot confirm output state. Trying DISABLE (may not arrive)", drv_.target());
       StatusInfo tmp;
@@ -873,6 +1008,8 @@ void Controller::bumpRev() {
   n.posTarget = s_.posTarget;
   n.curTarget = s_.curTarget;
   n.limits = s_.limits;
+  n.zeroValid = s_.zeroValid ? 1 : 0;
+  n.zeroAbs = s_.zeroValid ? s_.zeroAbs : 0;
   if (memcmp(&n, &sig_, sizeof n) != 0) {
     sig_ = n;
     s_.rev++;

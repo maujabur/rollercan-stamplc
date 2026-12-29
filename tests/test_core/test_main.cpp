@@ -92,6 +92,33 @@ void test_roundtrip_centi() {
   }
 }
 
+void test_turns_residual() {
+  int32_t t, r;
+  turnsResidual(0, t, r);       TEST_ASSERT_EQUAL_INT32(0, t);  TEST_ASSERT_EQUAL_INT32(0, r);
+  turnsResidual(43010, t, r);   TEST_ASSERT_EQUAL_INT32(1, t);  TEST_ASSERT_EQUAL_INT32(7010, r);
+  turnsResidual(36000, t, r);   TEST_ASSERT_EQUAL_INT32(1, t);  TEST_ASSERT_EQUAL_INT32(0, r);
+  turnsResidual(-54000, t, r);  TEST_ASSERT_EQUAL_INT32(-2, t); TEST_ASSERT_EQUAL_INT32(18000, r);
+  turnsResidual(-1, t, r);      TEST_ASSERT_EQUAL_INT32(-1, t); TEST_ASSERT_EQUAL_INT32(35999, r);
+  turnsResidual(-36000, t, r);  TEST_ASSERT_EQUAL_INT32(-1, t); TEST_ASSERT_EQUAL_INT32(0, r);
+  turnsResidual(38764300, t, r); TEST_ASSERT_EQUAL_INT32(1076, t); TEST_ASSERT_EQUAL_INT32(28300, r);
+  turnsResidual(INT32_MIN, t, r); TEST_ASSERT_TRUE(r >= 0 && r < 36000);  // sem overflow
+  TEST_ASSERT_EQUAL_INT64((int64_t)INT32_MIN, (int64_t)t * 36000 + r);
+  turnsResidual(INT32_MAX, t, r);
+  TEST_ASSERT_EQUAL_INT64((int64_t)INT32_MAX, (int64_t)t * 36000 + r);
+}
+
+void test_abs_rel_conversions_and_overflow() {
+  int32_t v;
+  TEST_ASSERT_TRUE(relToAbs(38764300, -100, v)); TEST_ASSERT_EQUAL_INT32(38764200, v);
+  TEST_ASSERT_TRUE(absToRel(38764300, 38764200, v)); TEST_ASSERT_EQUAL_INT32(-100, v);
+  TEST_ASSERT_TRUE(relToAbs(-500, -500, v)); TEST_ASSERT_EQUAL_INT32(-1000, v);
+  TEST_ASSERT_TRUE(relToAbs(0, kCentiMax, v));
+  TEST_ASSERT_FALSE(relToAbs(1, kCentiMax, v));                 // passa de +2,1e9
+  TEST_ASSERT_FALSE(relToAbs(-kCentiMax, -1, v));
+  TEST_ASSERT_FALSE(absToRel(-kCentiMax, kCentiMax, v));        // diferença de 4,2e9
+  TEST_ASSERT_TRUE(absToRel(kCentiMax, kCentiMax, v)); TEST_ASSERT_EQUAL_INT32(0, v);
+}
+
 // ------------------------------------------------------------------ protocolo (exemplos do PDF do fabricante)
 
 static void expectFrame(const Frame& f, uint32_t id, const uint8_t (&d)[8]) {
@@ -191,7 +218,8 @@ void test_parser_required_commands() {
                       "SPEED 10", "POSITION 90", "CURRENT 100", "ENABLE", "DISABLE", "MONITOR", "MONITOR 100",
                       "MONITOR OFF", "ENCODER", "ENCODER SET 0", "LIMIT", "LIMIT CURRENT 200", "PID", "PID SPEED",
                       "ERRORS", "CLEAR", "CAN", "BITRATE", "BITRATE 500000", "BITRATE SCAN", "PING", "TARGET 0xA8",
-                      "WATCHDOG 2000", "WATCHDOG OFF", "TRACE", "TRACE ON", "tr off", "mode speed", "  speed   -1.5  ", "?", "sp 5", "en", "dis"};
+                      "WATCHDOG 2000", "WATCHDOG OFF", "TRACE", "TRACE ON", "tr off", "ZERO", "ZERO CLEAR", "zero status",
+                      "RPOS", "RPOS -12.5", "LIMIT RPOS -10 10", "LIMIT CENTER 45", "READ 0x7018", "mode speed", "  speed   -1.5  ", "?", "sp 5", "en", "dis"};
   for (const char* l : ok) TEST_ASSERT_EQUAL_MESSAGE((int)ParseStatus::Ok, (int)parseLine(l).status, l);
 }
 
@@ -699,6 +727,175 @@ void test_legacy_info_reports_na() {
   TEST_ASSERT_TRUE(r.cap.has("motor.fw_version=legacy"));
 }
 
+// ------------------------------------------------------------------ Missão 002A: referência relativa
+
+void test_zero_requires_output_off_confirmed_and_link() {
+  Rig r;
+  r.bus.r(kPActPosition) = 12345;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ENABLE", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO", r.cap), "ERR STATE"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO CLEAR", r.cap), "ERR STATE"));
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+  run(r.ctl, "DISABLE", r.cap);
+  r.bus.down = true;  // sem enlace / estado da saída não confirmável
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO", r.cap), "ERR LINK"));
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+}
+
+void test_zero_sets_reference_without_writing_motor() {
+  Rig r;
+  r.bus.r(kPActPosition) = 38764300;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_EQUAL_STRING("boot", r.ctl.snapshot().zeroReason);
+  const Limits before = r.ctl.snapshot().limits;
+  r.bus.clearLogs();
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.ctl.snapshot().zeroValid);
+  TEST_ASSERT_EQUAL_INT32(38764300, r.ctl.snapshot().zeroAbs);
+  TEST_ASSERT_TRUE(r.bus.writes.empty());       // nenhuma escrita
+  TEST_ASSERT_FALSE(r.bus.sentCmd(kCmdEnable));
+  TEST_ASSERT_EQUAL_INT32(before.posMin, r.ctl.snapshot().limits.posMin);  // limites absolutos intactos
+  TEST_ASSERT_EQUAL_INT32(before.posMax, r.ctl.snapshot().limits.posMax);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO STATUS", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("position.actual_turns=1076"));
+  TEST_ASSERT_TRUE(r.cap.has("position.actual_residual_deg=283.00"));
+  TEST_ASSERT_TRUE(r.cap.has("position.actual_rel_deg=0.00"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO CLEAR", r.cap), "OK"));
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+  TEST_ASSERT_EQUAL_STRING("cleared", r.ctl.snapshot().zeroReason);
+  TEST_ASSERT_TRUE(r.bus.writes.empty());
+}
+
+void test_rpos_and_relative_limits_need_zero() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS 10", r.cap), "ERR NO_ZERO"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS", r.cap), "ERR NO_ZERO"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS -10 10", r.cap), "ERR NO_ZERO"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 10", r.cap), "ERR NO_ZERO"));
+}
+
+void test_center_and_relative_limits_stored_absolute_and_survive_new_zero() {
+  Rig r;
+  r.bus.r(kPActPosition) = 1000000;  // 10000 graus
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 90", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(1000000 - 9000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(1000000 + 9000, r.ctl.snapshot().limits.posMax);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS -10 45.5", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(1000000 - 1000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(1000000 + 4550, r.ctl.snapshot().limits.posMax);
+  // novo zero em outro lugar: os limites absolutos NÃO se deslocam
+  r.bus.r(kPActPosition) = 1020000;
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_EQUAL_INT32(1000000 - 1000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(1000000 + 4550, r.ctl.snapshot().limits.posMax);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("limits.position_rel_deg=-210.00..-154.50"));
+}
+
+void test_relative_limits_validation() {
+  Rig r;
+  r.bus.r(kPActPosition) = 0;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS 10 -10", r.cap), "ERR RANGE"));    // ordem
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 0", r.cap), "ERR RANGE"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 36000.01", r.cap), "ERR RANGE"));  // teto absoluto
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS -21000000 21000000", r.cap), "ERR RANGE"));
+  run(r.ctl, "ENABLE", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 10", r.cap), "ERR STATE"));        // saída ON
+}
+
+void test_relative_limits_overflow_near_extreme_zero() {
+  Rig r;
+  r.bus.r(kPActPosition) = kCentiMax - 100;  // posição absoluta extrema
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 10", r.cap), "ERR RANGE"));  // não representável
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS 10", r.cap), "ERR RANGE"));
+}
+
+void test_rpos_converts_to_absolute_target() {
+  Rig r;
+  r.bus.mode = 2;
+  r.bus.r(kPActPosition) = 500000;  // 5000 graus: fora da janela padrão de +-3600
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "ERR RANGE"));  // recusado fora da janela
+  run(r.ctl, "ZERO", r.cap);
+  run(r.ctl, "LIMIT CENTER 90", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS 10", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(501000, r.bus.r(kPPosition));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS 90.01", r.cap), "ERR RANGE"));  // fora da janela
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "POSITION 5005", r.cap), "OK"));    // absoluto mantém semântica
+  TEST_ASSERT_EQUAL_INT32(500500, r.bus.r(kPPosition));
+}
+
+void test_zero_invalidated_on_link_loss_and_not_restored() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  r.bus.down = true;
+  r.cap.clear();
+  for (int i = 0; i < 6; ++i) {
+    r.bus.t += 300;
+    r.ctl.poll(r.cap);
+  }
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+  TEST_ASSERT_EQUAL_STRING("link lost", r.ctl.snapshot().zeroReason);
+  TEST_ASSERT_TRUE(r.cap.has("ZERO_INVALIDATED link lost"));
+  r.bus.down = false;
+  r.bus.t += 2000;
+  r.ctl.poll(r.cap);
+  TEST_ASSERT_EQUAL((int)Link::Up, (int)r.ctl.snapshot().link);
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);  // não restaurado
+}
+
+void test_zero_invalidated_on_target_and_bitrate_change() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  run(r.ctl, "TARGET 0x64", r.cap);
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+  TEST_ASSERT_EQUAL_STRING("target changed", r.ctl.snapshot().zeroReason);
+  run(r.ctl, "TARGET 0xA8", r.cap);
+  run(r.ctl, "PING", r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(r.ctl.snapshot().zeroValid);
+  run(r.ctl, "BITRATE 1000000", r.cap);  // mesmo bitrate: referência mantida
+  TEST_ASSERT_TRUE(r.ctl.snapshot().zeroValid);
+  run(r.ctl, "BITRATE 500000", r.cap);
+  TEST_ASSERT_FALSE(r.ctl.snapshot().zeroValid);
+  TEST_ASSERT_EQUAL_STRING("bitrate changed", r.ctl.snapshot().zeroReason);
+}
+
+void test_zero_changes_bump_revision() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  uint32_t rev = r.ctl.snapshot().rev;
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_NOT_EQUAL(rev, r.ctl.snapshot().rev);
+  rev = r.ctl.snapshot().rev;
+  run(r.ctl, "ZERO STATUS", r.cap);
+  TEST_ASSERT_EQUAL_UINT32(rev, r.ctl.snapshot().rev);  // consulta não altera
+  run(r.ctl, "ZERO CLEAR", r.cap);
+  TEST_ASSERT_NOT_EQUAL(rev, r.ctl.snapshot().rev);
+}
+
+void test_read_diagnostic_is_read_only() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  r.bus.r(kPSpdMaxCurrent) = 120000;
+  r.bus.clearLogs();
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "READ 0x7018", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("param.0x7018=120000"));
+  TEST_ASSERT_TRUE(r.bus.writes.empty());
+  TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("READ 0x7100").status);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_centi_valid);
@@ -706,6 +903,8 @@ int main() {
   RUN_TEST(test_parse_int_uint);
   RUN_TEST(test_format_centi);
   RUN_TEST(test_roundtrip_centi);
+  RUN_TEST(test_turns_residual);
+  RUN_TEST(test_abs_rel_conversions_and_overflow);
   RUN_TEST(test_encode_manufacturer_examples);
   RUN_TEST(test_decode_status_frame);
   RUN_TEST(test_decode_param_reply_and_matching);
@@ -745,6 +944,17 @@ int main() {
   RUN_TEST(test_status_reports_link_error_without_motor);
   RUN_TEST(test_help_topics);
   RUN_TEST(test_parse_errors_become_err_lines);
+  RUN_TEST(test_zero_requires_output_off_confirmed_and_link);
+  RUN_TEST(test_zero_sets_reference_without_writing_motor);
+  RUN_TEST(test_rpos_and_relative_limits_need_zero);
+  RUN_TEST(test_center_and_relative_limits_stored_absolute_and_survive_new_zero);
+  RUN_TEST(test_relative_limits_validation);
+  RUN_TEST(test_relative_limits_overflow_near_extreme_zero);
+  RUN_TEST(test_rpos_converts_to_absolute_target);
+  RUN_TEST(test_zero_invalidated_on_link_loss_and_not_restored);
+  RUN_TEST(test_zero_invalidated_on_target_and_bitrate_change);
+  RUN_TEST(test_zero_changes_bump_revision);
+  RUN_TEST(test_read_diagnostic_is_read_only);
   RUN_TEST(test_legacy_boot_and_health_without_status_query);
   RUN_TEST(test_legacy_enable_speed_disable);
   RUN_TEST(test_legacy_fault_seen_in_enable_reply);

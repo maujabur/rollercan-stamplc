@@ -183,7 +183,7 @@ ParseResult parseLine(const char* line) {
     }
   } else if (is(c, "LIMIT", "LIM")) {
     cmd.cmd = Cmd::Limit;
-    const char* usage = "LIMIT [CURRENT <mA> | SPEED <rpm> | POSITION <min> <max>]";
+    const char* usage = "LIMIT [CURRENT <mA>|SPEED <rpm>|POSITION <min> <max>|RPOS <min> <max>|CENTER <half>]";
     if (!needArgs(t, 0, 3, r, usage)) return r;
     if (t.n == 1) return r;
     if (is(t.tok[1], "CURRENT", "CUR")) {
@@ -197,6 +197,14 @@ ParseResult parseLine(const char* line) {
       if (!needArgs(t, 3, 3, r, usage) || !centiArg(t.tok[2], cmd.v1, r, "min degrees") ||
           !centiArg(t.tok[3], cmd.v2, r, "max degrees"))
         return r;
+    } else if (is(t.tok[1], "RPOS")) {
+      cmd.sub = Sub::RPos;
+      if (!needArgs(t, 3, 3, r, usage) || !centiArg(t.tok[2], cmd.v1, r, "min relative degrees") ||
+          !centiArg(t.tok[3], cmd.v2, r, "max relative degrees"))
+        return r;
+    } else if (is(t.tok[1], "CENTER")) {
+      cmd.sub = Sub::Center;
+      if (!needArgs(t, 2, 2, r, usage) || !centiArg(t.tok[2], cmd.v1, r, "half width degrees")) return r;
     } else {
       fail(r, ParseStatus::BadArg, "usage: %s", usage);
       return r;
@@ -261,6 +269,32 @@ ParseResult parseLine(const char* line) {
       }
       cmd.hasValue = true;
     }
+  } else if (is(c, "ZERO")) {
+    cmd.cmd = Cmd::Zero;
+    if (!needArgs(t, 0, 1, r, "ZERO [CLEAR|STATUS]")) return r;
+    if (t.n == 2) {
+      if (is(t.tok[1], "CLEAR")) cmd.sub = Sub::Clear;
+      else if (is(t.tok[1], "STATUS", "?")) cmd.sub = Sub::Status;
+      else {
+        fail(r, ParseStatus::BadArg, "usage: %s", "ZERO [CLEAR|STATUS]");
+        return r;
+      }
+    }
+  } else if (is(c, "RPOS", "RP")) {
+    cmd.cmd = Cmd::RPos;
+    if (!needArgs(t, 0, 1, r, "RPOS [<deg relative to ZERO>]")) return r;
+    if (t.n == 2) {
+      if (!centiArg(t.tok[1], cmd.v1, r, "relative degrees")) return r;
+      cmd.hasValue = true;
+    }
+  } else if (is(c, "READ")) {
+    cmd.cmd = Cmd::Read;
+    if (!needArgs(t, 1, 1, r, "READ <index 0x7000..0x70FF>")) return r;
+    if (!parseUint(t.tok[1], cmd.u) || cmd.u < 0x7000 || cmd.u > 0x70FF) {
+      fail(r, ParseStatus::BadArg, "index must be %s", "0x7000..0x70FF");
+      return r;
+    }
+    cmd.hasValue = true;
   } else if (is(c, "TRACE", "TR")) {
     cmd.cmd = Cmd::Trace;
     if (!needArgs(t, 0, 1, r, "TRACE [ON|OFF]")) return r;

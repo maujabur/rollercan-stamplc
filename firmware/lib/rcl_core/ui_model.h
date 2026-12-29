@@ -17,7 +17,7 @@
 namespace rcl {
 namespace ui {
 
-enum class Screen : uint8_t { Status, Speed, Position, Current, Encoder, Diag, Count };
+enum class Screen : uint8_t { Status, Speed, Position, Current, Encoder, Limits, Diag, Count };
 enum class Mode : uint8_t { Nav, Menu, Edit, EditMenu, Confirm };
 enum class Style : uint8_t { Normal, Dim, Value, Warn, Danger, Edit, Cursor, Disabled };
 
@@ -76,30 +76,45 @@ class UiModel {
   bool editStale() const { return editStale_; }
   bool pending() const { return pending_; }
 
+ // O que está sendo editado (Missão 002A: além dos setpoints, posição relativa e limites).
+  enum class Target : uint8_t { Speed, PosAbs, PosRel, Current, LimCurrent, LimMinAbs, LimMaxAbs, LimMinRel, LimMaxRel, CenterHalf };
+  Target target() const { return target_; }
+  bool coordRel() const { return coordRel_; }
+
  private:
   struct Action;
   int actions(const Snapshot& s, const Action** out) const;
+  bool actionEnabled(const Action& a, const Snapshot& s, const char** why) const;
+  void actionLabel(const Action& a, const Snapshot& s, char* buf, size_t n) const;
   Request activate(const Action& a, const Snapshot& s, uint32_t now);
-  void startEdit(const Snapshot& s);
+  void startEdit(Target t, const Snapshot& s);
   void stepEdit(int dir, uint8_t level, const Snapshot& s);
   void clampEdit(const Snapshot& s);
+  bool buildEditCommand(const Snapshot& s, char* buf, size_t n) const;
   Request apply(const Snapshot& s, uint32_t now);
   void message(const char* text, Style st, uint32_t now);
   void toNav();
+  void openConfirm(int kind, const Snapshot& s);
   int32_t stepValue() const;
   int32_t nextStep() const;
   int stepCount() const;
+  const int32_t* steps() const;
+  bool relActive(const Snapshot& s) const;
 
   Screen screen_ = Screen::Status;
   Mode mode_ = Mode::Nav;
   int cursor_ = 0;
+  Target target_ = Target::Speed;
   int32_t editValue_ = 0;
   uint32_t editRev_ = 0;
   bool editStale_ = false;
   int stepIdx_ = 1;
-  int confirmKind_ = 0;  // 1 = ENABLE, 2 = MODE
+  bool coordRel_ = true;  // preferência: editar posição/limites em REL quando houver zero válido
+  // Confirmação: 1 ENABLE, 2 MODE, 3 limite/edição com confirmação, 4 ZERO, 5 ZERO CLEAR
+  int confirmKind_ = 0;
   bool confirmYes_ = false;
   uint32_t confirmRev_ = 0;
+  char confirmCmd_[32] = {0};
   bool pending_ = false;
   char msg_[kText] = {0};
   Style msgStyle_ = Style::Normal;

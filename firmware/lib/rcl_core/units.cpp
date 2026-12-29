@@ -11,6 +11,27 @@ bool wholeToCenti(int32_t whole, int32_t& out) {
   return true;
 }
 
+static bool fit(int64_t v, int32_t& out) {
+  if (v > kCentiMax || v < -static_cast<int64_t>(kCentiMax)) return false;
+  out = static_cast<int32_t>(v);
+  return true;
+}
+
+bool relToAbs(int32_t zero, int32_t rel, int32_t& abs) { return fit(static_cast<int64_t>(zero) + rel, abs); }
+bool absToRel(int32_t zero, int32_t abs, int32_t& rel) { return fit(static_cast<int64_t>(abs) - zero, rel); }
+
+void turnsResidual(int32_t centiDeg, int32_t& turns, int32_t& residualCenti) {
+  const int64_t v = centiDeg;
+  int64_t t = v / 36000;
+  int64_t r = v % 36000;
+  if (r < 0) {
+    r += 36000;
+    t -= 1;
+  }
+  turns = static_cast<int32_t>(t);
+  residualCenti = static_cast<int32_t>(r);
+}
+
 bool parseCenti(const char* s, int32_t& out) {
   if (!s || !*s) return false;
   bool neg = false;

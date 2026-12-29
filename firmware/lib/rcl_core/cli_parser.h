@@ -31,6 +31,9 @@ enum class Cmd : uint8_t {
   Target,
   Watchdog,
   Trace,
+  Zero,   // Missão 002A: referência relativa no host
+  RPos,   // posição relativa à referência
+  Read,   // diagnóstico: leitura de um parâmetro 0x70xx (somente 0x11)
 };
 
 enum class Sub : uint8_t {
@@ -38,6 +41,10 @@ enum class Sub : uint8_t {
   Set,        // ENCODER SET <n>
   Off,        // MONITOR OFF, WATCHDOG OFF, TRACE OFF
   On,         // TRACE ON
+  Clear,      // ZERO CLEAR
+  Status,     // ZERO STATUS
+  RPos,       // LIMIT RPOS <min> <max>
+  Center,     // LIMIT CENTER <half_width>
   Scan,       // BITRATE SCAN
   Current,    // LIMIT CURRENT <mA>
   Speed,      // LIMIT SPEED <rpm> | PID SPEED

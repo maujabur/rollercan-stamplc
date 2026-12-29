@@ -29,4 +29,12 @@ inline int32_t absCenti(int32_t v) { return v < 0 ? -v : v; }
 // Multiplicação/divisão inteira de unidades físicas inteiras para centi, com checagem de faixa.
 bool wholeToCenti(int32_t whole, int32_t& out);
 
+// ---- Missão 002A: referência relativa (centigraus) ----
+// abs = zero + rel e rel = abs - zero, em 64 bits; false se o resultado sair de +-kCentiMax.
+bool relToAbs(int32_t zero, int32_t rel, int32_t& abs);
+bool absToRel(int32_t zero, int32_t abs, int32_t& rel);
+// Voltas completas + ângulo residual: turns = floor(pos / 360), residual em [0, 360) (centigraus).
+// Ex.: -1,5 volta (-54000) -> turns = -2, residual = 18000.
+void turnsResidual(int32_t centiDeg, int32_t& turns, int32_t& residualCenti);
+
 }  // namespace rcl

@@ -63,6 +63,11 @@ struct Snapshot {
   BusDiag diag{};                   // cópia periódica dos contadores do transporte
   bool hostSupplyValid = false;
   int32_t hostSupply = 0;           // centivolts (entrada do StamPLC = PWR-CAN)
+
+  // ---- Missão 002A: referência de posição relativa (somente no host; nunca escrita no motor) ----
+  bool zeroValid = false;
+  int32_t zeroAbs = 0;              // centigraus absolutos (leitura de 0x7031 no momento do ZERO)
+  char zeroReason[24] = "boot";     // por que não há referência válida (boot, link lost, cleared, ...)
 };
 
 struct BuildInfo {
@@ -120,6 +125,12 @@ class Controller {
   void cmdTarget(const Command&, LineSink&);
   void cmdWatchdog(const Command&, LineSink&);
   void cmdTrace(const Command&, LineSink&);
+  void cmdZero(const Command&, LineSink&);
+  void cmdRPos(const Command&, LineSink&);
+  void cmdRead(const Command&, LineSink&);
+  void invalidateZero(LineSink* out, const char* reason);
+  void positionLines(LineSink& out, const char* prefix, int32_t absCenti);
+  bool setPositionWindow(int32_t lo, int32_t hi, LineSink& out);
 
   // auxiliares
   DErr neutralize(proto::MotorMode m, LineSink* out);
@@ -151,7 +162,8 @@ class Controller {
   bool vinWarned_ = false;
   uint32_t nextTeleMs_ = 0;
   struct ControlSig {
-    uint8_t link, output, mode, target;
+    uint8_t link, output, mode, target, zeroValid;
+    int32_t zeroAbs;
     int32_t speedTarget, posTarget, curTarget;
     Limits limits;
   } sig_{};
