@@ -50,3 +50,12 @@ Pedido do operador: destacar os números na interface, só como mudança de exib
 - **Ocorrência:** a regravação reiniciou o StamPLC enquanto o motor estava com a saída ligada, no modo POSITION, numa sessão do operador. O boot detectou isso e enviou DISABLE (`! BOOT motor output was ON (left by an earlier session); sent DISABLE`), comportamento projetado e no sentido seguro. O agente deveria ter confirmado antes com o operador; a partir daqui, nenhuma regravação sem confirmação.
 - **Defeito observado:** esse evento de boot saiu cortado (`...sent DI`), sem terminação, e colado à primeira linha da resposta seguinte. Causa: no boot não havia terminal lendo; o console descartou o resto da linha, como projetado, mas não a terminou. Corrigido no código (a próxima escrita começa com CRLF); **ainda não gravado**, à espera da confirmação do operador.
 - O binário gravado às 08:28 foi compilado da árvore de trabalho antes do commit (`INFO` → `git=c8cd3aa48-dirty`): tem o destaque de números, mas não a correção acima.
+
+## 2026-12-29: firmware 0.3.2 (legibilidade da edição)
+
+Relato do operador (bancada, qualitativo): o destaque de números da 0.3.1 melhorou a leitura, mas o texto preto sobre amarelo da linha em edição (SET de POSITION) ficou difícil de ler. A 0.3.2 usa fundo cinza-azulado escuro, rótulo cinza e número amarelo nessa linha.
+
+- Antes de gravar (08:35), com a confirmação do operador de que havia parado os testes, a saída estava ON no modo POSITION. O agente enviou `DISABLE` (confirmado, `output=OFF`) e só então gravou.
+- Build `00e4296` (`INFO` → `git=00e429678`, sem `dirty`); inclui a correção da linha cortada no console.
+- Serial após a gravação: 500/500 PING no prazo, 0 perdas, máx. 4 ms; HELP 20/20 idênticos.
+- A tela de edição não foi capturada: exige abrir o SET pelos botões. Pode ser capturada com `tools/screenshot.py` enquanto o operador estiver nela.
