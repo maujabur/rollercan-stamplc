@@ -41,3 +41,12 @@ Efeito colateral observado: com o firmware experimental que instalava o driver `
 
 - `position.actual_deg` foi de 389720,68 (22:15) para 387585,00 (22:51) e 387643,00 (22:53), com a saída OFF no modo ENCODER. Pode ser rotação manual do eixo ou comportamento do contador; investigar na caracterização.
 - A janela de posição do host (±3600°) recusará ENABLE no modo posição até a posição voltar à faixa ou a janela ser ajustada.
+
+## 2026-12-29: firmware 0.3.1 (destaque de números)
+
+Pedido do operador: destacar os números na interface, só como mudança de exibição. Gravado às 08:28 (-03:00).
+
+- [STATUS com números em destaque](img/m002-status-v031.png) (framebuffer)
+- **Ocorrência:** a regravação reiniciou o StamPLC enquanto o motor estava com a saída ligada, no modo POSITION, numa sessão do operador. O boot detectou isso e enviou DISABLE (`! BOOT motor output was ON (left by an earlier session); sent DISABLE`), comportamento projetado e no sentido seguro. O agente deveria ter confirmado antes com o operador; a partir daqui, nenhuma regravação sem confirmação.
+- **Defeito observado:** esse evento de boot saiu cortado (`...sent DI`), sem terminação, e colado à primeira linha da resposta seguinte. Causa: no boot não havia terminal lendo; o console descartou o resto da linha, como projetado, mas não a terminou. Corrigido no código (a próxima escrita começa com CRLF); **ainda não gravado**, à espera da confirmação do operador.
+- O binário gravado às 08:28 foi compilado da árvore de trabalho antes do commit (`INFO` → `git=c8cd3aa48-dirty`): tem o destaque de números, mas não a correção acima.

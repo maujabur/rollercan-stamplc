@@ -1,5 +1,9 @@
 # Changelog (firmware de bancada)
 
+## 0.3.1 (2026-12-29)
+- Console: depois de uma linha cortada por falta de leitor (ex.: evento de boot sem terminal), a próxima escrita começa com CRLF, para não colar as linhas.
+- Interface local, só apresentação: números em destaque (branco; ciano quando medidos e atuais), rótulos e unidades em cinza claro. Linhas desatualizadas, desabilitadas e de edição continuam numa cor só.
+
 ## 0.3.0 (2026-12-28), Missão 002
 - Interface local: display 240×135 e botões A/B/C (M5Unified/M5GFX 0.3.2); telas STATUS, SPEED, POSITION, CURRENT, ENCODER e DIAG; menus, edição com confirmação e passos finos (0,01 RPM), confirmação NO/YES para MODE e ENABLE, DISABLE global com B mantido por 0,8 s.
 - Mesma camada de controle para CLI e interface; política de conflito por revisão (`ERR CONFLICT`); comandos locais registrados na serial como `! LOCAL ...`.

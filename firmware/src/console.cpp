@@ -17,7 +17,8 @@
 //
 // Host ausente (porta fechada, cabo solto): a FIFO não esvazia. A primeira escrita espera até kStallUs;
 // depois o host é marcado ausente e as escritas seguintes desistem sem esperar até a FIFO voltar a aceitar
-// dados. Assim nenhuma tarefa (em especial a de barramento) fica presa na serial.
+// dados. Assim nenhuma tarefa (em especial a de barramento) fica presa na serial. Uma linha cortada assim é
+// terminada com CRLF antes da próxima escrita (observado no boot sem terminal, 2026-12-29).
 
 namespace console {
 
@@ -25,9 +26,11 @@ namespace {
 SemaphoreHandle_t gLock = nullptr;
 volatile uint32_t gDropped = 0;
 bool gHostAbsent = false;
+bool gPartial = false;  // uma escrita foi interrompida no meio: a linha ficou sem terminação
 constexpr uint32_t kStallUs = 50000;  // sem progresso por este tempo: host ausente
 
-void put(const uint8_t* d, size_t n) {
+// Retorna false se a escrita foi interrompida (host ausente).
+bool put(const uint8_t* d, size_t n) {
   size_t done = 0;
   uint32_t lastProgress = micros();
   while (done < n) {
@@ -42,11 +45,13 @@ void put(const uint8_t* d, size_t n) {
     if (gHostAbsent || (micros() - lastProgress) > kStallUs) {
       gHostAbsent = true;
       gDropped += n - done;
-      return;
+      if (done > 0) gPartial = true;
+      return false;
     }
     delayMicroseconds(20);
   }
   usb_serial_jtag_ll_txfifo_flush();  // envia o pacote parcial final
+  return true;
 }
 }  // namespace
 
@@ -69,6 +74,8 @@ size_t read(uint8_t* buf, size_t max) {
 void writeRaw(const char* data, size_t len) {
   if (!gLock) return;
   xSemaphoreTake(gLock, portMAX_DELAY);
+  // Se uma linha anterior foi cortada (host ausente), termina-a antes, para não colar na próxima.
+  if (gPartial && put(reinterpret_cast<const uint8_t*>("\r\n"), 2)) gPartial = false;
   put(reinterpret_cast<const uint8_t*>(data), len);
   xSemaphoreGive(gLock);
 }

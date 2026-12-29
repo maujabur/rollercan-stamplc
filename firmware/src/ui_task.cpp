@@ -11,6 +11,7 @@
 #include "service.h"
 #include "ui_input.h"
 #include "ui_model.h"
+#include "ui_text.h"
 
 using namespace rcl;
 using namespace rcl::ui;
@@ -42,6 +43,43 @@ uint16_t color(Style s) {
     case Style::Cursor: return TFT_BLACK;
     case Style::Disabled: return 0x4208;  // cinza escuro
     default: return TFT_WHITE;
+  }
+}
+
+// Destaque de números (só apresentação): rótulos e unidades em cor discreta, valores em destaque.
+// Linhas desatualizadas, desabilitadas, de cursor ou de edição continuam numa cor só.
+constexpr uint16_t kLabel = 0xB596;  // cinza claro
+uint16_t labelColor(Style s) {
+  switch (s) {
+    case Style::Normal:
+    case Style::Value: return kLabel;
+    default: return 0;  // sem distinção
+  }
+}
+uint16_t numberColor(Style s) {
+  switch (s) {
+    case Style::Normal: return TFT_WHITE;
+    case Style::Value: return TFT_CYAN;
+    case Style::Warn:
+    case Style::Danger: return TFT_WHITE;
+    default: return 0;
+  }
+}
+
+// Desenha a linha em trechos, com os números na cor de destaque.
+void drawRich(M5Canvas& c, const char* text, int x, int y, Style st, uint16_t bg) {
+  const uint16_t base = color(st);
+  const uint16_t lab = labelColor(st) ? labelColor(st) : base;
+  const uint16_t num = numberColor(st) ? numberColor(st) : base;
+  Seg seg[12];
+  const int n = splitNumbers(text, seg, 12);
+  char part[kText];
+  for (int i = 0; i < n; ++i) {
+    memcpy(part, text + seg[i].start, seg[i].len);
+    part[seg[i].len] = '\0';
+    c.setTextColor(seg[i].number ? num : lab, bg);
+    c.drawString(part, x, y);
+    x += c.textWidth(part);
   }
 }
 
@@ -89,8 +127,7 @@ void draw(const View& v) {
     const int y = kHeaderH + i * kRowH;
     const uint16_t bg = background(l.style);
     if (bg != TFT_BLACK) c.fillRect(2, y + 1, kW - 4, kRowH - 1, bg);
-    c.setTextColor(color(l.style), bg);
-    c.drawString(l.text, 5, y + kRowH / 2 + 1);
+    drawRich(c, l.text, 5, y + kRowH / 2 + 1, l.style, bg);
   }
 
   // Linha de alerta
@@ -99,8 +136,12 @@ void draw(const View& v) {
     const uint16_t bg = danger ? TFT_RED : TFT_BLACK;
     if (danger) c.fillRect(0, kAlertY, kW, kAlertH, bg);
     c.setFont(&fonts::Font0);
-    c.setTextColor(danger ? TFT_WHITE : color(v.alertStyle), bg);
-    c.drawString(v.alert, 3, kAlertY + kAlertH / 2);
+    if (danger) {
+      c.setTextColor(TFT_WHITE, bg);
+      c.drawString(v.alert, 3, kAlertY + kAlertH / 2);
+    } else {
+      drawRich(c, v.alert, 3, kAlertY + kAlertH / 2, v.alertStyle, bg);
+    }
   }
 
   // Rodapé: funções atuais de A | B | C
