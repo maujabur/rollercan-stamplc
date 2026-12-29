@@ -35,10 +35,34 @@ def main():
     t0 = time.time()
     buf = b""
     events = []
+    def status_extra():
+        # Uma vez por segundo: tensão de entrada do StamPLC e estado da referência (via STATUS).
+        nonlocal buf
+        s.write(b"STATUS\n")
+        sup, zero, t = "NA", "NA", time.time()
+        while time.time() - t < 0.4:
+            buf += s.read(4096)
+            while b"\r\n" in buf:
+                line, buf = buf.split(b"\r\n", 1)
+                if line.startswith(b"!"):
+                    events.append((round(time.time() - t0, 3), line.decode(errors="replace")))
+                    print("%7.3f %s" % events[-1])
+                elif line.startswith(b"host.supply_V="):
+                    sup = line.split(b"=", 1)[1].split()[0].decode()
+                elif line.startswith(b"zero.valid="):
+                    zero = line.split(b"=", 1)[1].split()[0].decode()
+                elif line == b"OK" or line.startswith(b"ERR"):
+                    return sup, zero
+        return sup, zero
+
     with open(a.output, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["t_s"] + [n for n, _ in PARAMS])
+        w.writerow(["t_s"] + [n for n, _ in PARAMS] + ["host_supply_V", "zero_valid"])
+        next_status, sup, zero = 0.0, "NA", "NA"
         while time.time() - t0 < a.duration:
+            if time.time() - t0 >= next_status:
+                next_status = time.time() - t0 + 1.0
+                sup, zero = status_extra()
             row = [round(time.time() - t0, 3)]
             for _, idx in PARAMS:
                 s.write(b"READ 0x%04X\n" % idx)
@@ -59,7 +83,7 @@ def main():
                     if done:
                         break
                 row.append(val)
-            w.writerow(row)
+            w.writerow(row + [sup, zero])
             f.flush()
         for t, e in events:
             w.writerow([t, "EVENT", e])
