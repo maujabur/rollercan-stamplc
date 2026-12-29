@@ -456,7 +456,9 @@ void UiModel::render(const Snapshot& s, uint32_t now, View& v) const {
         if (!s.faultKnown) snprintf(fl, sizeof fl, "unknown(fw<V3)");
         else if (!s.fault) snprintf(fl, sizeof fl, "none");
         else snprintf(fl, sizeof fl, "%s%s%s", (s.fault & 1) ? "OV " : "", (s.fault & 2) ? "STALL " : "", (s.fault & 4) ? "RANGE" : "");
-        setLine(v, 5, s.faultKnown && s.fault ? Style::Danger : Style::Normal, "FAULT %s", fl);
+        // Firmware legado: os bits vêm da resposta ao último comando, não de uma consulta atual.
+        setLine(v, 5, s.faultKnown && s.fault ? Style::Danger : Style::Normal, "FAULT %s%s", fl,
+                s.faultKnown && s.legacyFw ? " (last cmd)" : "");
         break;
       }
       case Screen::Speed:

@@ -538,6 +538,22 @@ void test_status_legacy_fault_unknown() {
   TEST_ASSERT_TRUE(found);
 }
 
+void test_legacy_fault_from_command_reply_is_qualified() {
+  FakeMotor m;
+  m.legacy = true;
+  Controller c(m);
+  Capture cap;
+  c.boot(cap);
+  c.execute(parseLine("MODE SPEED"), cap);  // a escrita devolve quadro de status: bits "conhecidos"
+  UiModel ui;
+  View v;
+  ui.render(c.snapshot(), m.t, v);
+  bool found = false;
+  for (auto& line : v.lines)
+    if (strstr(line.text, "FAULT none (last cmd)")) found = true;
+  TEST_ASSERT_TRUE(found);
+}
+
 void test_encoder_screen_counts_only_in_encoder_mode_and_no_angle() {
   Rig r;
   r.goTo(Screen::Encoder);
@@ -616,6 +632,7 @@ int main() {
   RUN_TEST(test_telemetry_does_not_bump_revision);
   RUN_TEST(test_ui_does_not_query_can);
   RUN_TEST(test_status_legacy_fault_unknown);
+  RUN_TEST(test_legacy_fault_from_command_reply_is_qualified);
   RUN_TEST(test_encoder_screen_counts_only_in_encoder_mode_and_no_angle);
   RUN_TEST(test_diag_screen_shows_counters_and_versions);
   RUN_TEST(test_leftover_motor_targets_are_shown_not_assumed_zero);
