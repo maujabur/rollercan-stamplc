@@ -1,6 +1,20 @@
 # Relatório de avaliação: Missão 001 (RollerCAN + StamPLC Research Lab)
 
-Data: 2026-12-28. Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.2.1** (`551f9d1`). Publicado: 0.2.2 (`a16c5cd`), que só muda um texto da CLI e não foi gravada por decisão do operador.
+Data: 2026-12-28. **Estado: aprovada** (§0). Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.2.1** (`551f9d1`). Publicado: 0.2.2 (`a16c5cd`), que só muda um texto da CLI e não foi gravada por decisão do operador.
+
+## 0. Aprovação
+
+**Aprovada pelo avaliador em 2026-12-28**, com as limitações experimentais registradas na §7. Orientações recebidas com a aprovação e o que foi feito:
+
+| Orientação | Atendimento |
+| --- | --- |
+| Registrar a aprovação no relatório e no roadmap | Esta seção; `ROADMAP.md` |
+| Publicar no handbook as três contribuições da §8, com níveis de evidência e referências à origem | Publicadas em [`faeace3`](https://github.com/maujabur/engineering-handbook/commit/faeace370da351a2876881277ec932d8bd0864ea) (§8) |
+| Avaliar uma quarta contribuição sobre detecção de capacidades e firmware legado | Avaliada: candidata a princípio no engineering-principles; proposta pronta, não publicada ([proposta](../proposals/principio-deteccao-capacidades.md)) |
+| Roadmap: controle externo de posição pelo modo velocidade | Incluído em *Trajetórias avançadas* |
+| Atualização do firmware interno depois da caracterização instrumentada e antes das trajetórias avançadas | Roadmap reorganizado nessa ordem |
+| Diretório `mechanical/` quando houver os primeiros modelos | Registrado no roadmap e no AGENTS.md; ainda não criado (não há modelos) |
+| Manter a 0.2.1 no StamPLC; não gravar a 0.2.2; não atualizar o RollerCAN | Respeitado; nada foi gravado depois da aprovação |
 
 ## 1. Resumo
 
@@ -113,7 +127,15 @@ Fatos relevantes descobertos durante a missão:
 
 ## 8. Engineering Handbook
 
-Consultado no início (`df5ca6c`): o princípio de interfaces de comando compactas foi aplicado à CLI (mnemônicos curtos, respostas previsíveis), e o `esp-recover` foi identificado mas não foi necessário. **Nenhuma entrada foi publicada.** Propostas para decisão do coordenador:
+Consultado no início (`df5ca6c`): o princípio de interfaces de comando compactas foi aplicado à CLI (mnemônicos curtos, respostas previsíveis), e o `esp-recover` foi identificado mas não foi necessário.
+
+**Atualização pós-aprovação:** as três propostas abaixo foram publicadas em [`faeace3`](https://github.com/maujabur/engineering-handbook/commit/faeace370da351a2876881277ec932d8bd0864ea), com evidências apontando para o commit fixo `4099ffb` deste repositório e uso apontando para `main`:
+[RollerCAN via StamPLC](https://github.com/maujabur/engineering-handbook/blob/faeace370da351a2876881277ec932d8bd0864ea/COMPONENTS.md#m5stack-unit-rollercan-u188-por-can-a-partir-do-stamplc),
+[StamPLC: PWR-CAN e PWR-485](https://github.com/maujabur/engineering-handbook/blob/faeace370da351a2876881277ec932d8bd0864ea/COMPONENTS.md#stamplc-pwr-can-e-pwr-485-alimentados-pela-entrada-dc),
+[saída serial no ESP32-S3](https://github.com/maujabur/engineering-handbook/blob/faeace370da351a2876881277ec932d8bd0864ea/PROCEDURES.md#saída-serial-íntegra-no-usb-serialjtag-do-esp32-s3-arduino-esp32-20x).
+A quarta contribuição (detecção de capacidades) foi avaliada e ficou como [proposta](../proposals/principio-deteccao-capacidades.md) para os mantenedores do engineering-principles.
+
+Propostas originais:
 
 1. *Componentes e protocolos:* "RollerCAN U188 via CAN a partir do StamPLC". Cobre o driver e a CLI, a detecção de firmware < V3, o modo posição sem limite de velocidade e o contador do encoder como índice de detente. Estado: comunicação validada; movimento validado só qualitativamente.
 2. *Procedimentos/observações:* perda de saída do USB Serial/JTAG do ESP32-S3 com o Arduino-ESP32 2.0.17 e a correção aplicada. Também o reset ao baixar DTR/RTS após abrir a porta. Observado em uma placa e uma versão.

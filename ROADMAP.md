@@ -2,7 +2,9 @@
 
 Estados: **feito** (com evidência), **parcial**, **pendente**, **planejado**.
 
-## Missão 001: fundação, comunicação e CLI ([registro](docs/missions/001-fundacao.md))
+## Missão 001: fundação, comunicação e CLI: **aprovada** em 2026-12-28 ([registro](docs/missions/001-fundacao.md), [relatório](docs/missions/001-relatorio-avaliacao.md))
+
+Aprovada pelo avaliador com as limitações experimentais registradas. Firmware no StamPLC: **0.2.1**. A 0.2.2, que só muda um texto, não será gravada só por isso.
 
 | Entrega | Estado |
 | --- | --- |
@@ -14,19 +16,40 @@ Estados: **feito** (com evidência), **parcial**, **pendente**, **planejado**.
 | Leitura de telemetria do motor e confirmação de saída desabilitada | feito (2026-12-28), sem bits de falha atuais com a saída OFF (limitação do firmware do motor) |
 | Testes de movimento | feito pelo operador (2026-12-28, qualitativo; [relatório](docs/experiments/2026-12-28-primeiros-movimentos.md)) |
 | Instruções do primeiro teste de movimento para o operador | feito ([primeiro-teste](docs/operacao/primeiro-teste.md)) |
+| Contribuições ao engineering-handbook | feito: 3 publicadas em [`faeace3`](https://github.com/maujabur/engineering-handbook/commit/faeace370da351a2876881277ec932d8bd0864ea); 4ª (princípio arquitetural) proposta aos mantenedores ([proposta](docs/proposals/principio-deteccao-capacidades.md)) |
 
-## Missão 002: interface local (planejado)
+## Sequência das próximas missões
+
+A ordem segue a orientação do avaliador (2026-12-28): **caracterizar o firmware original com instrumentação antes de atualizá-lo** e **atualizar antes de desenvolver trajetórias avançadas**. Assim, a atualização é comparada com uma linha de base medida, e as trajetórias são construídas sobre o firmware definitivo. Escopos e números são provisórios; cada missão será especificada pelo coordenador.
+
+### Missão 002: interface local (aguarda especificação)
 
 Display ST7789V2 e três botões do StamPLC sobre a mesma camada `Controller`/`service`. Telas de status, velocidade, posição, corrente e encoder; edição pelos três botões; indicação clara de saída ON/OFF; `DISABLE` global por pressionamento longo. Conceito em [docs/interface-local.md](docs/interface-local.md).
 
-## Próximas (planejado, sem ordem fixa)
+### Caracterização instrumentada do firmware original (< V3) (planejado)
 
-- Caracterização de movimento muito lento: menor velocidade estável, ripple, ruído acústico, aquecimento. **Prioridade:** o operador observou velocidades baixas inconstantes com o PID de fábrica.
-- Trajetórias com rampas de aceleração/desaceleração geradas no host (perfil trapezoidal / S-curve). **Prioridade:** o modo posição do motor não limita a velocidade, e os movimentos de posição foram rápidos.
-- PID: leitura e ajuste controlado (escrita em RAM, nunca em flash sem comando explícito), medição de overshoot e tempo de acomodação.
-- Feedback háptico: avaliar o modo DIAL/encoder do firmware interno (baseado em SmartKnob) e detentes e batentes implementados no host via modo corrente.
+Linha de base antes de qualquer atualização. Registro de dados via `MONITOR` e `tools/rcl.py` (CSV).
+- Movimento muito lento: menor velocidade estável, ripple e variação, ruído acústico, aquecimento. **Prioridade:** velocidades baixas inconstantes com o PID de fábrica.
+- Corrente de partida e cogging por posição do eixo, nos dois sentidos.
+- Modo posição: velocidade e overshoot em função do limite de corrente.
+- Latência do laço host↔motor por CAN (RTT medido de 0,3 a 2 ms em `PING`; medir o ciclo leitura→comando sob carga de polling).
+- Testes de falha com log (`LINK_LOST`, watchdog) e detecção de stall com a saída ON (hoje só simulada).
+- PID: leitura e ajuste em RAM (nunca em flash sem comando explícito), overshoot e tempo de acomodação.
+- Registrar o menu/OLED do motor (versão visível, configuração) como estado anterior à atualização.
+
+### Atualização do firmware interno do RollerCAN (planejado; exige autorização específica)
+
+Depois da caracterização e antes das trajetórias avançadas. Procedimento oficial documentado em [firmware-interno](docs/references/firmware-interno.md) (V4 publicado em 2026-11-13). Escopo esperado: backup e registro do estado; atualização; verificação de consulta de status, versão, UID e posição estendida (`0x17`/`0x18`); repetição dos ensaios da caracterização para comparar. O host continua suportando o modo legado.
+
+### Trajetórias avançadas (planejado)
+
+- Perfis de aceleração/desaceleração gerados no host (trapezoidal, S-curve). **Prioridade de segurança:** o modo posição do motor não limita a velocidade.
+- **Controle externo de posição pelo modo velocidade:** o host fecha a malha de posição e comanda velocidades, como alternativa ao envio de posições intermediárias ao modo posição. Hipóteses a investigar: limite natural de velocidade e aceleração, suavidade em movimentos lentos, comportamento perto do alvo e na parada (retenção sem modo posição), efeito do PID interno de velocidade, influência da latência e da cadência do laço CAN, comportamento na perda de comunicação (o último comando de velocidade continua ativo: exige watchdog e parada segura). Comparar com posições intermediárias e com a posição estendida da V4.
+- Medição de overshoot, tempo de acomodação, ruído e suavidade dos perfis.
+
+### Demais temas (planejado, sem ordem fixa)
+
+- Feedback háptico: modo ENCODER/DIAL do firmware interno (detentes ~44 por volta, medidos) e detentes e batentes implementados no host via modo corrente.
 - Periféricos I²C pelo slip ring (comandos CAN `0x13`–`0x16`, CAN→I²C).
-- Investigação do firmware interno STM32 (código aberto, V4 publicado em 2026-11-13). O motor desta bancada roda firmware < V3; atualizar para V4 traria consulta de status, UID, versão e posição estendida, mas só com autorização específica e após registrar o estado atual.
 - Redutores e transmissões mecânicas; retenção passiva.
-- Registro de dados (CSV) a partir do `MONITOR` via `tools/rcl.py`.
-- Avaliar o comando de posição estendida (`0x17`/`0x18`, firmware V3+) para movimentos multivolta precisos.
+- Mecânica: o diretório `mechanical/` será criado quando houver os primeiros modelos (suportes, acoplamentos e elementos compatíveis com o padrão Technic; o RollerCAN já tem furação compatível com LEGO e M3).

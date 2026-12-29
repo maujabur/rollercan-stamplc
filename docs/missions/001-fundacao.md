@@ -1,6 +1,6 @@
 # Missão 001: RollerCAN + StamPLC Research Lab (fundação)
 
-Data de início: 2026-12-28. Estado: **concluída**. Testes sem movimento pelo agente; primeiros testes de movimento pelo operador (relato qualitativo).
+Data de início: 2026-12-28. Estado: **aprovada pelo avaliador em 2026-12-28**, com as limitações experimentais registradas. Testes sem movimento pelo agente; primeiros testes de movimento pelo operador (relato qualitativo).
 
 Relatório para avaliação: [001-relatorio-avaliacao.md](001-relatorio-avaliacao.md).
 
@@ -44,4 +44,4 @@ Somente capacidades validadas devem ser catalogadas. Na data:
 - **Driver/CLI RollerCAN sobre StamPLC:** comunicação validada; movimento validado só qualitativamente pelo operador. Candidato a registro em *Componentes e protocolos* com estado "observado em bancada, qualitativo"; proposta abaixo, não publicada.
 - **RollerCAN com firmware < V3 não responde ao status `0x02`:** observado com evidência de quadros e explicado pelo código público. Útil a qualquer projeto com RollerCAN. Proposta de registro junto com o driver.
 - **Modo posição do RollerCAN sem limite de velocidade** e **contador do modo encoder = índice de detente**: confirmados pelo código e pela bancada (contador: ~44 detentes por volta medidos). Entram no mesmo registro.
-- **Observação transversal validada:** no Arduino-ESP32 2.0.17 (USB Serial/JTAG do ESP32-S3), rajadas de várias `Serial.print` pequenas perdiam trechos com o terminal conectado; uma escrita por linha seguida de `flush()` resolveu (HELP de cerca de 2,4 kB íntegro). Baixar DTR/RTS após abrir a porta (pyserial) reiniciava a placa; mantê-los ativos não reinicia. Utilidade possivelmente transversal para CLIs seriais em ESP32-S3, mas a evidência vem de uma única placa e versão. Proposta: registrar no handbook como *observado*, se o coordenador julgar útil. Nada foi publicado no handbook nesta missão.
+- **Observação transversal validada:** no Arduino-ESP32 2.0.17 (USB Serial/JTAG do ESP32-S3), rajadas de várias `Serial.print` pequenas perdiam trechos com o terminal conectado; uma escrita por linha seguida de `flush()` resolveu (HELP de cerca de 2,4 kB íntegro). Baixar DTR/RTS após abrir a porta (pyserial) reiniciava a placa; mantê-los ativos não reinicia. Utilidade possivelmente transversal para CLIs seriais em ESP32-S3, mas a evidência vem de uma única placa e versão. Publicado no handbook após a aprovação (`faeace3`), junto com as entradas do RollerCAN e da alimentação do PWR-CAN; ver §8 do [relatório](001-relatorio-avaliacao.md).
