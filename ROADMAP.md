@@ -22,7 +22,9 @@ Aprovada pelo avaliador com as limitações experimentais registradas. Firmware 
 
 A ordem segue a orientação do avaliador (2026-12-28): **caracterizar o firmware original com instrumentação antes de atualizá-lo** e **atualizar antes de desenvolver trajetórias avançadas**. Assim, a atualização é comparada com uma linha de base medida, e as trajetórias são construídas sobre o firmware definitivo. Escopos e números são provisórios; cada missão será especificada pelo coordenador.
 
-### Missão 002: interface local (implementada em 2026-12-28; aguarda avaliação e validação dos botões pelo operador)
+### Missão 002: interface local (implementada em 2026-12-28; validada pelo operador em 2026-12-29; aguarda avaliação)
+
+Melhorias pedidas pelo operador, ainda não implementadas: ajuste de `LIMIT POSITION` pela interface; troca de passo com menos cliques; zero de posição no host (offset) e/ou exibição por volta + ângulo. Não há comando de zero no protocolo, e a calibração está fora do escopo.
 
 Display e três botões do StamPLC sobre a mesma camada `Controller`/`service`; ver [interface local](docs/interface-local.md) e o [registro da missão](docs/missions/002-interface-local.md).
 
@@ -30,7 +32,7 @@ Display e três botões do StamPLC sobre a mesma camada `Controller`/`service`; 
 
 Linha de base antes de qualquer atualização. **Somente com os recursos já disponíveis** (orientação de 2026-12-28): telemetria do RollerCAN, telemetria do StamPLC (INA226), comunicação serial, scripts de coleta no computador e geração de CSV e gráficos. Sem suportes impressos, massas calibradas, dinamômetros, encoders externos ou outros instrumentos mecânicos. A caracterização mecânica adicional fica **adiada, sem prazo**. Os scripts de coleta serão escritos nessa missão, não antes.
 - Movimento muito lento: menor velocidade estável, ripple e variação, ruído acústico, aquecimento. **Prioridade:** velocidades baixas inconstantes com o PID de fábrica.
-- Corrente de partida e cogging por posição do eixo, nos dois sentidos.
+- Corrente de partida e cogging por posição do eixo, nos dois sentidos (indicação qualitativa, sem carga: entre 30 e 50 mA). Verificar a temperatura do MCU em correntes baixas mantidas.
 - Modo posição: velocidade e overshoot em função do limite de corrente.
 - Latência do laço host↔motor por CAN (RTT medido de 0,3 a 2 ms em `PING`; medir o ciclo leitura→comando sob carga de polling).
 - Testes de falha com log (`LINK_LOST`, watchdog) e detecção de stall com a saída ON (hoje só simulada).

@@ -1,6 +1,16 @@
 # Relatório de avaliação: Missão 002 (Interface local)
 
-Data: 2026-12-28. Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.3.0**, build do commit `34d6d15` (`INFO` → `git=34d6d1531`).
+Data: 2026-12-28; validação física em 2026-12-29 (§0). Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.3.0**, build do commit `34d6d15` (`INFO` → `git=34d6d1531`).
+
+## 0. Atualização de 2026-12-29: validação física pelo operador
+
+O operador validou no hardware os 10 passos do roteiro, todos OK: boot, orientação e legibilidade, navegação, DISABLE global, SPEED, conflito CLI × display, POSITION, CURRENT, ENCODER e perda/recuperação do enlace. Firmware 0.3.2 (`00e4296`). Nível: **bancada (operador), qualitativo**. Ver [registro](../experiments/2026-12-29-validacao-operador-ui.md).
+
+Também depois da entrega, a pedido do operador e só na apresentação: números em destaque (0.3.1) e linha de edição legível (0.3.2). O console passou a terminar linhas cortadas por falta de leitor (0.3.1).
+
+Observações do operador para trabalho futuro: ajuste do limite de posição pela interface, troca de passo com menos cliques, zero de posição ou exibição por volta (sem comando de zero no protocolo; só no host). Limiar de partida no modo corrente sem carga entre 30 e 50 mA.
+
+A limitação "fluxos com botões não verificados fisicamente" (§7) **fica resolvida** pela validação do operador, no nível qualitativo.
 
 ## 1. Resumo
 
