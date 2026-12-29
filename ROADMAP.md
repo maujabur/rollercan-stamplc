@@ -22,7 +22,7 @@ Aprovada pelo avaliador com as limitações experimentais registradas. Firmware 
 
 A ordem segue a orientação do avaliador (2026-12-28): **caracterizar o firmware original com instrumentação antes de atualizá-lo** e **atualizar antes de desenvolver trajetórias avançadas**. Assim, a atualização é comparada com uma linha de base medida, e as trajetórias são construídas sobre o firmware definitivo. Escopos e números são provisórios; cada missão será especificada pelo coordenador.
 
-### Missão 002: interface local (em execução, 2026-12-28)
+### Missão 002: interface local (implementada em 2026-12-28; aguarda avaliação e validação dos botões pelo operador)
 
 Display e três botões do StamPLC sobre a mesma camada `Controller`/`service`; ver [interface local](docs/interface-local.md) e o [registro da missão](docs/missions/002-interface-local.md).
 

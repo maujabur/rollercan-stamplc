@@ -45,4 +45,4 @@
 
 ## Testes
 
-`tests/test_core/fake_motor.h` simula o motor no nível de quadro, segundo o protocolo documentado. Os testes do núcleo (`tests/test_core`, 50) cobrem conversões, parser, codec (exemplos do PDF), lista de permissão e transições de estado: boot, MODE, ENABLE, setpoints, perda e retorno do enlace, watchdog, mudanças no próprio motor e firmware anterior ao V3, modelado pelo código V2. Os testes da interface (`tests/test_ui`, 32) integram botões, modelo, parser, Controller e motor simulado. **Simulação não é evidência do comportamento do hardware.**
+`tests/test_core/fake_motor.h` simula o motor no nível de quadro, segundo o protocolo documentado. Os testes do núcleo (`tests/test_core`, 50) cobrem conversões, parser, codec (exemplos do PDF), lista de permissão e transições de estado: boot, MODE, ENABLE, setpoints, perda e retorno do enlace, watchdog, mudanças no próprio motor e firmware anterior ao V3, modelado pelo código V2. Os testes da interface (`tests/test_ui`, 33) integram botões, modelo, parser, Controller e motor simulado. **Simulação não é evidência do comportamento do hardware.**

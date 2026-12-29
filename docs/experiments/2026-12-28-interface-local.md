@@ -1,0 +1,43 @@
+# 2026-12-28: Interface local e console serial (Missão 002), verificações sem movimento
+
+Executor: agente, por USB, sem acesso físico aos botões. **Nenhum ENABLE e nenhum movimento.** Escritas no motor: apenas `MODE SPEED` seguido de `MODE ENCODER` (RAM, saída OFF), para verificar a convivência entre CLI e display. O motor foi deixado no modo em que estava (ENCODER, saída OFF).
+
+Hardware: StamPLC (fonte de 12 V, 11,98 V na entrada) + RollerCAN 0xA8 a 1 Mbit/s, firmware do motor < V3. Firmware do StamPLC: 0.3.0, build final `34d6d15` (`INFO` → `git=34d6d1531`).
+
+## Resultados
+
+| Verificação | Resultado | Nível |
+| --- | --- | --- |
+| Compilação com M5Unified/M5GFX 0.3.2 em `espressif32@6.9.0` | OK, sem avisos nos arquivos do projeto | build |
+| Gravação | OK. Upload normal, exceto durante a variante com driver IDF (§ console) | bancada (agente) |
+| Boot: saída e enlace | `output=OFF`, `link=UP`, tela STATUS com `DISABLED` e `CAN UP` | bancada (agente) + framebuffer |
+| Geometria do display | `ui.display=240x135 rotation=0` (M5GFX); orientação física em relação aos botões **não verificada** | bancada (agente) |
+| CLI → display | `MODE SPEED` pela serial; a tela STATUS passou a `mode SPEED` | bancada (agente) + framebuffer |
+| Alvos deixados no motor | `speed.target_rpm=5.00`, sobra da sessão anterior do operador, lido e exibido (antes, o host presumia 0) | bancada (agente) |
+| Falha no firmware legado | `unknown(fw<V3)` após o boot; `none (last cmd)` após uma escrita (corrigido nesta missão: antes aparecia `none`) | bancada (agente) + framebuffer |
+| Integridade da serial (500 PING + 20 HELP) | 500/500 no prazo, 0 perdas, p50 2,2 ms, máx. 8 ms; HELP 20/20 idênticos | bancada (agente) |
+| 2000 PING com `MONITOR 100` | 2000/2000; 0 linhas malformadas; MONITOR a 101–105 ms | bancada (agente) |
+| Porta fechada por 5 s com MONITOR ativo | MONITOR seguiu regular ao reabrir (102–105 ms); `bus_errors=0` | bancada (agente) |
+| Cadência de telemetria com a UI ativa | `MONITOR 100`: 48 amostras em 5 s, mediana de 105 ms | bancada (agente) |
+| Captura de tela | `SCREEN` → PNG em ~0,6 s | bancada (agente) |
+| Botões, menus, edição, DISABLE por botão, conflitos via botões, perda de cabo | **não verificados fisicamente**; cobertos por 33 testes simulados | simulado |
+
+## Capturas do framebuffer
+
+São imagens que o firmware enviou ao painel (`tools/screenshot.py`), **não fotografias**. Não provam legibilidade, cores nem orientação física.
+
+- [STATUS no boot (antes da leitura de alvos)](img/m002-status-boot.png)
+- [STATUS, modo ENCODER](img/m002-status-encoder.png)
+- [STATUS após `MODE SPEED` pela serial](img/m002-status-after-serial-mode.png) (versão ainda com `FAULT none` sem qualificação)
+- [STATUS, build final](img/m002-status.png)
+
+## Console serial: problema encontrado e corrigido
+
+O teste de estresse mostrou perda real de linhas com a solução da Missão 001 (`write` + `flush` no HWCDC). Em 300 PING, 280 linhas `ping` e 299 `OK` chegaram. Variantes, medições e decisão em [0006](../decisions/0006-console-usb-serial-jtag.md). A versão final escreve diretamente na FIFO do USB Serial/JTAG.
+
+Efeito colateral observado: com o firmware experimental que instalava o driver `usb_serial_jtag` do ESP-IDF, o console não respondia e o stub do esptool deixou de responder após o reset por RTS. A gravação só funcionou com `--no-stub`; voltando ao HWCDC, a gravação normal voltou.
+
+## Observações sem interpretação
+
+- `position.actual_deg` foi de 389720,68 (22:15) para 387585,00 (22:51) e 387643,00 (22:53), com a saída OFF no modo ENCODER. Pode ser rotação manual do eixo ou comportamento do contador; investigar na caracterização.
+- A janela de posição do host (±3600°) recusará ENABLE no modo posição até a posição voltar à faixa ou a janela ser ajustada.
