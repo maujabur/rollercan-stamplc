@@ -11,10 +11,10 @@ Objetivos de longo prazo: caracterizar movimentos muito lentos, trajetórias, PI
 | Item | Estado |
 | --- | --- |
 | Firmware de bancada (CLI serial + CAN) | Implementado, compila, gravado no StamPLC |
-| Testes automatizados no host (49 casos) | Passando (`pio test -e native`) |
+| Testes automatizados no host (50 casos) | Passando (`pio test -e native`) |
 | CLI serial no StamPLC (HELP, INFO, erros) | **Validado em bancada** em 2026-12-28 |
 | Comunicação CAN com o RollerCAN (leitura) | **Validada em bancada** em 2026-12-28 a 12 V e 1 Mbit/s: identificação, saída OFF, modo, telemetria, PID. Firmware do motor **anterior ao V3** (sem consulta de status `0x02`), tratado em modo legado. Ver [relatório](docs/experiments/2026-12-28-bancada-12v.md) |
-| Testes de movimento | Não executados. Instruções para o operador em [docs/operacao/primeiro-teste.md](docs/operacao/primeiro-teste.md) |
+| Testes de movimento | Executados pelo operador em 2026-12-28 (relato qualitativo): velocidade, posição, corrente, encoder, falhas. Ver [relatório](docs/experiments/2026-12-28-primeiros-movimentos.md) |
 
 ## Hardware
 
@@ -42,6 +42,7 @@ Detalhes: [instalação, compilação e gravação](docs/operacao/compilar-grava
 - A saída do motor começa **desabilitada** e nada se move sem `ENABLE` explícito.
 - `ENABLE` grava antes setpoints neutros (velocidade 0, corrente 0, posição = posição atual).
 - Limites iniciais conservadores: 300 RPM, 300 mA, janela de ±3600°. Tetos compilados: 1500 RPM, 500 mA.
+- **No modo posição o motor não limita a velocidade:** só a corrente a limita. Use passos pequenos ou `LIMIT CURRENT` menor.
 - O firmware nunca grava a flash do RollerCAN e nunca altera CAN ID, bitrate, calibração ou proteções do motor.
 - **Limitação:** se o barramento CAN cair, um `DISABLE` pode não chegar ao motor. Nesse caso, corte a alimentação.
 

@@ -328,6 +328,15 @@ void test_enable_position_mode_uses_actual_position() {
   TEST_ASSERT_EQUAL_INT32(12345, r.bus.r(kPPosition));
 }
 
+void test_position_mode_warns_no_speed_limit() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "MODE POSITION", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("no speed limit"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("speed limit does not apply"));
+}
+
 void test_enable_refused_outside_position_window() {
   Rig r;
   r.bus.mode = 2;
@@ -712,6 +721,7 @@ int main() {
   RUN_TEST(test_mode_change_neutralizes_stale_setpoints);
   RUN_TEST(test_enable_neutralizes_even_without_mode_command);
   RUN_TEST(test_enable_position_mode_uses_actual_position);
+  RUN_TEST(test_position_mode_warns_no_speed_limit);
   RUN_TEST(test_enable_refused_outside_position_window);
   RUN_TEST(test_enable_refused_on_fault);
   RUN_TEST(test_enable_lost_reply_forces_disable);

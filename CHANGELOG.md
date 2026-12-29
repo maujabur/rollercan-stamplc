@@ -1,5 +1,9 @@
 # Changelog (firmware de bancada)
 
+## 0.2.1 (2026-12-28)
+- Aviso de que o modo POSITION não tem limite de velocidade no motor (limitado só pela corrente).
+- `ENCODER` reportado como índice de detente do modo háptico, não ângulo.
+
 ## 0.2.0 (2026-12-28)
 - Suporte a RollerCAN com firmware anterior ao V3 (sem consulta de status `0x02`), observado nesta bancada.
 - Comando `TRACE ON|OFF` (quadros CAN TX/RX).

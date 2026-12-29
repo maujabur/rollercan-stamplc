@@ -39,4 +39,4 @@
 
 ## Testes
 
-`tests/test_core/fake_motor.h` simula o motor no nível de quadro, segundo o protocolo documentado. Os 49 testes cobrem conversões, parser, codec (exemplos do PDF), lista de permissão e transições de estado: boot, MODE, ENABLE, setpoints, perda e retorno do enlace, watchdog, mudanças no próprio motor e firmware anterior ao V3, modelado pelo código V2. **Simulação não é evidência do comportamento do hardware.**
+`tests/test_core/fake_motor.h` simula o motor no nível de quadro, segundo o protocolo documentado. Os 50 testes cobrem conversões, parser, codec (exemplos do PDF), lista de permissão e transições de estado: boot, MODE, ENABLE, setpoints, perda e retorno do enlace, watchdog, mudanças no próprio motor e firmware anterior ao V3, modelado pelo código V2. **Simulação não é evidência do comportamento do hardware.**

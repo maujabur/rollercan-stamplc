@@ -42,6 +42,8 @@ MONITOR OFF
 
 ## 3. Posição
 
+**Atenção:** sem limite de velocidade neste modo; o motor vai ao alvo tão rápido quanto a corrente permite. Comece com `LIMIT CURRENT 50` (com a saída OFF).
+
 ```
 MODE POSITION
 ENABLE         -> alvo = posição atual; não deve mover
@@ -66,7 +68,7 @@ DISABLE
 
 ```
 MODE ENCODER
-ENCODER        -> gire à mão: as contagens mudam? 36000 por volta?
+ENCODER        -> gire à mão: conta detentes (código: ~43,8 por volta; 1ª bancada: ~36 estimado). Conte 5 voltas exatas
 ```
 
 Com a saída OFF, há torque de detente ao girar o eixo? Depois `ENABLE` e repita, e então `DISABLE`. Registre a diferença.

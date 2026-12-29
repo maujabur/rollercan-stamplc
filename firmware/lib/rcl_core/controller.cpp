@@ -386,7 +386,10 @@ void Controller::cmdMode(const Command& c, LineSink& out) {
   if (e != DErr::Ok) return linkFail(out, "MODE (neutral setpoint)", e);
   reply(out, "mode=%s output=OFF setpoints=neutral (speed 0, current 0, position = actual)", modeName(c.mode));
   if (c.mode == MotorMode::Encoder)
-    reply(out, "warn=ENCODER (DIAL) mode: internal firmware runs a detent/haptic handler even in STANDBY; torque with output OFF is unverified (docs/references/firmware-interno.md)");
+    reply(out, "warn=ENCODER is the internal haptic (detent) mode: torque appears once ENABLED (bench 2026-12-28: none while OFF)");
+  if (c.mode == MotorMode::Position)
+    reply(out, "warn=POSITION mode has no speed limit in the motor: moves as fast as the current limit allows (%s mA). Use small steps or lower LIMIT CURRENT",
+          Cs(s_.limits.currentMax).b);
   ok(out);
 }
 
@@ -460,8 +463,10 @@ void Controller::cmdEncoder(const Command& c, LineSink& out) {
   int32_t v;
   DErr e = drv_.read(kPEncoder, v);
   if (e != DErr::Ok) return linkFail(out, "ENCODER", e);
-  // Documentação de uso: 36000 contagens = 360 graus (hipótese a validar em bancada).
-  reply(out, "encoder_counts=%ld encoder_deg_doc=%s (valid only in MODE ENCODER)", static_cast<long>(v), Cs(v).b);
+  // 0x7033 é o índice de detente do modo háptico (current_position do SmartKnob, firmware V2 e V4),
+  // não um ângulo. Código: 8,2258 graus por detente (~43,8 por volta). Bancada 2026-12-28: operador estimou ~36/volta.
+  reply(out, "encoder_counts=%ld (detent index of the internal haptic mode, valid only in MODE ENCODER)", static_cast<long>(v));
+  reply(out, "note=firmware code: 8.2258 deg/detent (~43.8 per rev); bench estimate ~36 per rev; not an angle sensor, use POSITION readback");
   ok(out);
 }
 
@@ -519,7 +524,9 @@ void Controller::cmdEnable(LineSink& out) {
   }
   s_.output = Output::On;
   reply(out, "output=ON mode=%s setpoints=neutral limits: current<=%s mA", modeName(m), Cs(s_.limits.currentMax).b);
-  if (m == MotorMode::Encoder) reply(out, "warn=ENCODER mode may apply detent torque; keep the shaft free and supervised");
+  if (m == MotorMode::Encoder) reply(out, "warn=ENCODER (haptic) mode applies detent torque while enabled");
+  if (m == MotorMode::Position)
+    reply(out, "warn=POSITION moves at full speed for the current limit (%s mA); speed limit does not apply", Cs(s_.limits.currentMax).b);
   ok(out);
 }
 

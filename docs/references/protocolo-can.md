@@ -44,7 +44,7 @@ Fontes: PDF *Unit-RollerCAN CAN Control Protocol* e `protocol/M5Stack-Unit-Rolle
 | `0x7017` / `0x7018` | corrente máx. modo posição / velocidade | mA x100, ±120000 | R/W | sim |
 | `0x7020`–`0x7025` | PID velocidade e posição (Kp, Ki, Kd) | Kp, Kd: /100000; Ki: /10000000 | R/W | **não** (somente leitura nesta missão) |
 | `0x7030`–`0x7032` | velocidade, posição, corrente reais | x100 | R | – |
-| `0x7033` | contador do encoder | contagens | R/W | sim (com saída OFF, modo encoder) |
+| `0x7033` | contador do encoder: **índice de detente** do modo háptico (V2/V4: 8,2258°/detente, ~43,8 por volta) | contagens | R/W | sim (com saída OFF, modo encoder) |
 | `0x7034` | tensão de entrada | V x100 | R | – |
 | `0x7035` | temperatura do MCU | °C | R | – |
 | `0x7050`–`0x7052` | LED RGB | – | R/W | não |
@@ -55,6 +55,7 @@ Regras do fabricante relevantes:
 - A escrita `0x12` responde com status, mas índices desconhecidos ou valores inválidos podem ser **ignorados em silêncio**. É preciso ler de volta: o firmware faz isso em toda escrita (`writeVerified`).
 - O host deve casar comando, ID do motor e ID do host na resposta. Não basta receber qualquer `0x02`.
 - `0x04` (desabilitar) não apaga os setpoints: ao reabilitar, o motor volta ao último alvo. O firmware neutraliza os alvos antes de cada `ENABLE`.
+- Modo posição: a saída do PID de posição é corrente, limitada por `0x7017`. Não há limite de velocidade (código V2; operador observou movimentos rápidos).
 - Hipótese a validar: a resolução real da posição (36000 contagens por volta; erro de montagem de cerca de 2°, segundo a página de uso).
 
 ## Firmware anterior ao V3 (observado nesta bancada)

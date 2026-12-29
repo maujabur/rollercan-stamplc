@@ -13,6 +13,8 @@
 
 ## Limitações conhecidas
 
+- **Modo posição sem limite de velocidade:** o RollerCAN converte o erro de posição em corrente, limitada apenas pela corrente máxima. O limite de RPM do host vale só para o modo SPEED. Os movimentos de posição observados foram rápidos. Use passos pequenos ou reduza `LIMIT CURRENT` até haver trajetória gerada no host.
+
 - **Um DISABLE pode não chegar ao motor.** Com o barramento caído (cabo solto, motor sem energia, bitrate errado), nenhum comando CAN é entregue, e o motor mantém o último estado e setpoint. O firmware informa `ERR LINK DISABLE NOT CONFIRMED`, mas não consegue parar o motor. **Parada garantida: cortar a alimentação de 6–16 V**, que é a do StamPLC e do PWR-CAN ao mesmo tempo, ou usar o botão do RollerCAN.
 - O RollerCAN não tem, pelo protocolo documentado, um timeout de comunicação próprio que desabilite a saída. Hipótese baseada na ausência de documentação; não verificado.
 - Reiniciar o StamPLC (reset, regravação, alguns terminais ao abrir a porta) **não desliga o motor**: ele continua no último setpoint até o boot enviar DISABLE, cerca de 0,1 s após o boot quando o enlace está OK.

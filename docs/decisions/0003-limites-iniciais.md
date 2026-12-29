@@ -9,6 +9,7 @@ Data: 2026-12-28. Estado: aceita para os primeiros ensaios sem carga.
 | Janela de posição (absoluta) | −3600° a +3600° (±10 voltas) | ±36000° | Evita alvos acidentais muito distantes (ex.: digitar 36000 pensando em contagens). A proteção de faixa do motor (±2,1·10⁹) continua ativa |
 | Tensão | 6–16 V (aviso) | – | Faixa do RollerCAN via XT30. O PWR-CAN do StamPLC repassa sua entrada (6–36 V), então o StamPLC deve ser alimentado dentro de 6–16 V |
 
+- **O limite de velocidade só vale no modo SPEED.** No modo posição o motor não tem limite de velocidade; a corrente máxima é o único freio (observado em 2026-12-28).
 - Os limites são do host e ficam em RAM. `LIMIT` os altera só com a saída OFF e nunca acima do teto, que só muda recompilando.
 - O limite de corrente é gravado no motor (`0x7017`/`0x7018`, RAM) em cada `ENABLE` e `MODE`.
 - As proteções internas do motor (stall, sobretensão, faixa) não são alteradas.
