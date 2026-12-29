@@ -44,3 +44,13 @@ O CAN funcionou durante a sessão: 2 timeouts em 5700 quadros, sem erros de barr
 2. Velocidade lenta: `MONITOR 50` com `SPEED 0.5 / 1 / 2 / 5 / 10`, 30 s cada; registrar via `tools/rcl.py --listen` e calcular a média e a variação da velocidade real.
 3. Corrente de partida: subir `CURRENT` de 5 em 5 mA até girar, nos dois sentidos e em várias posições do eixo (cogging).
 4. Posição: `LIMIT CURRENT 50` e repetir passos de 90°, observando velocidade e overshoot.
+
+## Gravação da 0.2.1 (2026-12-28T21:14:17-03:00)
+
+Build do commit `551f9d1` gravada (hash verificado pelo esptool). Verificação somente de leitura:
+
+```
+fw=rollercan-stamplc version=0.2.1 git=551f9d1e3
+link=UP output=OFF mode=ENCODER state=n/a fault=none(from_last_command_reply) motor_fw=legacy(<V3)
+twai.tx_err=0 rx_err=0 tx_failed=0 rx_missed=0 rx_overrun=0 arb_lost=0 bus_errors=0
+```
