@@ -28,7 +28,7 @@ StamPLC (ESP32-S3FN8, 8 MB); RollerCAN U188 com slip ring em modo CAN, ID 0xA8, 
 | Instruções do primeiro teste de movimento | feito | [primeiro-teste](../operacao/primeiro-teste.md) |
 | Primeiros testes de movimento (operador) | feito, qualitativo | [primeiros movimentos](../experiments/2026-12-28-primeiros-movimentos.md) |
 
-Versão do firmware desenvolvido: **0.2.1** ([CHANGELOG](../../CHANGELOG.md)); build do commit `3b4b014` gravada no StamPLC (`INFO` → `git=3b4b0142c`). Versão do firmware do RollerCAN: **anterior ao V3**, comportamento idêntico ao da V2 publicada (inferido por TRACE; o número exato não é legível por CAN).
+Versão do firmware desenvolvido: **0.2.1** ([CHANGELOG](../../CHANGELOG.md)). Gravada no StamPLC em 2026-12-28: **0.2.0**, do commit `3b4b014` (`INFO` → `git=3b4b0142c`). A 0.2.1 só muda avisos e textos da CLI e aguarda regravação: a porta estava em uso pelo terminal do operador. Versão do firmware do RollerCAN: **anterior ao V3**, comportamento idêntico ao da V2 publicada (inferido por TRACE; o número exato não é legível por CAN).
 
 ## Pendências
 
