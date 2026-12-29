@@ -59,3 +59,5 @@ Relato do operador (bancada, qualitativo): o destaque de números da 0.3.1 melho
 - Build `00e4296` (`INFO` → `git=00e429678`, sem `dirty`); inclui a correção da linha cortada no console.
 - Serial após a gravação: 500/500 PING no prazo, 0 perdas, máx. 4 ms; HELP 20/20 idênticos.
 - A tela de edição não foi capturada: exige abrir o SET pelos botões. Pode ser capturada com `tools/screenshot.py` enquanto o operador estiver nela.
+- Captura da tela de edição feita a pedido do operador, com o SET de POSITION aberto e a saída ON (08:4x, -03:00): [edição na 0.3.2](img/m002-edit-v032.png) (framebuffer). Linha `NEW 0.00 deg` com rótulo cinza e número amarelo sobre fundo escuro; moldura amarela; `ENABLED` no cabeçalho; rodapé `- DEC | MENU | INC +`. A legibilidade física fica com o operador.
+- Observação para a caracterização (sem interpretação): no modo posição, em repouso, `cmd 0.00` e `meas -1.00 deg`, ou seja, erro de ~1°.
