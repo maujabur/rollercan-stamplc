@@ -27,6 +27,13 @@
 - Com a saída ON, a verificação de saúde regrava a corrente máxima (`0x7018`, mesmo valor, RAM) para receber o quadro de status e detectar um stall durante o movimento. Testado só em simulação.
 - `0x7004` pode valer 1 com a ponte desligada por proteção; a decisão usa os bits do quadro de status.
 
+### Referência relativa (0.4.0)
+
+- `ZERO` e `ZERO CLEAR` exigem a saída OFF confirmada por leitura; não movem o motor, não alteram o alvo nem os limites.
+- Limites são sempre absolutos: um novo ZERO **não desloca** a janela de segurança. `LIMIT RPOS`/`LIMIT CENTER` convertem uma única vez, na definição.
+- A janela nunca é criada nem ampliada automaticamente; `LIMIT CENTER` exige largura explícita, saída OFF e zero válido.
+- Perda de referência: boot, perda do enlace, TARGET, BITRATE. **Limitação:** se o RollerCAN reiniciar sem que o host perca o enlace, a posição absoluta reinicia (o contador de voltas volta a 0 no firmware V2), e a referência e os limites passam a apontar para outra posição física. O resultado da investigação dessa hipótese está em `docs/experiments/` (Missão 002A).
+
 ## Alimentação
 
 O PWR-CAN do StamPLC é ligado diretamente à entrada DC do StamPLC (que aceita 6–36 V). O RollerCAN aceita **6–16 V** no XT30. Alimente o StamPLC com 12 V (recomendado) e nunca acima de 16 V com o RollerCAN conectado. `INFO`/`STATUS` mostram `host.supply_V`; o boot emite `! HOST_SUPPLY` fora da faixa. Só com USB, a entrada medida foi 4,38 V: insuficiente para o motor.

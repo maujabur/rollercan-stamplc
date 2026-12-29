@@ -10,7 +10,7 @@ Porta USB CDC nativa do StamPLC (`/dev/ttyACM*` no Linux). Uma linha por comando
 - `M <t_ms> <modo> <saida> <rpm> <graus> <mA> <V> <°C> <bits_falha>` são amostras do `MONITOR`; `#` marca comentário/cabeçalho.
 - Linha vazia: sem resposta.
 
-Códigos de erro: `UNKNOWN_CMD`, `MISSING_ARG`, `BAD_ARG`, `TOO_MANY_ARGS`, `TOO_LONG` (sintaxe); `RANGE` (fora do limite); `STATE` (estado não permite, ex.: setpoint com saída OFF); `LINK` (motor não respondeu); `FAULT` (motor em erro); `MISMATCH` (a leitura de confirmação diverge do valor escrito); `BUSY` (fila cheia); `CONFLICT` (comando da interface local baseado num estado que já mudou; só ocorre com origem local); `INTERNAL`.
+Códigos de erro: `UNKNOWN_CMD`, `MISSING_ARG`, `BAD_ARG`, `TOO_MANY_ARGS`, `TOO_LONG` (sintaxe); `RANGE` (fora do limite); `STATE` (estado não permite, ex.: setpoint com saída OFF); `LINK` (motor não respondeu); `FAULT` (motor em erro); `MISMATCH` (a leitura de confirmação diverge do valor escrito); `BUSY` (fila cheia); `CONFLICT` (comando da interface local baseado num estado que já mudou; só ocorre com origem local); `NO_ZERO` (operação relativa sem referência válida); `INTERNAL`.
 
 ## Números
 
@@ -26,13 +26,20 @@ Decimais com até 2 casas: `[+-]dígitos[.dd]`. Três casas ou mais é `BAD_ARG`
 | `PING` | – | – | – | descoberta (`0x00`) e tempo de ida e volta |
 | `MODE [SPEED\|POSITION\|CURRENT\|ENCODER]` | `M` | modo opcional | saída OFF confirmada | sem argumento: lê; com argumento: grava o modo e neutraliza os setpoints |
 | `SPEED [<rpm>]` | `SP`, `SPD` | ±limite de velocidade | saída ON, modo SPEED | sem argumento: alvo e valor real |
-| `POSITION [<graus>]` | `POS`, `PO` | dentro da janela | saída ON, modo POSITION | absoluto, graus |
+| `POSITION [<graus>]` | `POS`, `PO` | dentro da janela | saída ON, modo POSITION | **absoluto**, graus; a consulta mostra também voltas + residual e o relativo |
+| `RPOS [<graus>]` | `RP` | dentro da janela | zero válido (`ERR NO_ZERO`), saída ON, modo POSITION | **relativo ao ZERO**; convertido para absoluto e enviado como `POSITION` |
+| `ZERO` | – | – | saída OFF **confirmada por leitura**, enlace ativo | referência relativa = posição medida agora; só no host; não escreve no motor nem altera limites |
+| `ZERO CLEAR` | – | – | idem | remove a referência |
+| `ZERO STATUS` | – | – | – | referência, posição ABS, voltas + residual e REL |
+| `READ <0x70xx>` | – | `0x7000`–`0x70FF` | – | leitura de diagnóstico de um parâmetro (somente `0x11`) |
 | `CURRENT [<mA>]` | `CUR`, `CU` | ±limite de corrente | saída ON, modo CURRENT | |
 | `ENCODER [SET <n>]` | `ENC` | contagens inteiras | SET: saída OFF, modo ENCODER | lê ou grava o contador |
 | `ENABLE` | `EN` | – | sem falha, link OK, posição dentro da janela | neutraliza os setpoints, habilita e confirma |
 | `DISABLE` | `DIS` | – | sempre | entra na frente da fila; desabilita e confirma por leitura |
 | `MONITOR [<ms>\|OFF]` | `MON` | 50–10000, padrão 250 | – | telemetria periódica |
-| `LIMIT [CURRENT <mA>\|SPEED <rpm>\|POSITION <min> <max>]` | `LIM` | até o teto | saída OFF para alterar | limites do host |
+| `LIMIT [CURRENT <mA>\|SPEED <rpm>\|POSITION <min> <max>]` | `LIM` | até o teto | saída OFF para alterar | limites do host; a consulta mostra a janela também em relativo |
+| `LIMIT RPOS <min> <max>` | `LIM` | conversão representável e dentro do teto absoluto | saída OFF, zero válido | janela relativa ao zero, **guardada em absoluto** |
+| `LIMIT CENTER <meia_largura>` | `LIM` | > 0 | saída OFF, zero válido | janela `ZERO ± meia_largura`, guardada em absoluto |
 | `PID [SPEED\|POSITION]` | – | – | – | lê Kp, Ki e Kd (valores escalados e brutos) |
 | `ERRORS` | `ERR` | – | – | bits de falha, código de erro, estado das proteções |
 | `CLEAR` | `CLR` | – | – | libera a trava de stall (`0x09`); não reabilita |
@@ -58,6 +65,7 @@ Os comandos obrigatórios da missão (`HELP`, `INFO`, `STATUS`, `MODE SPEED`, `M
 | `FAULT` | falha com a saída ON; o host envia DISABLE |
 | `WATCHDOG` | tempo sem comando do operador esgotado; DISABLE |
 | `LEGACY_FW` | o motor não responde à consulta de status `0x02` (firmware < V3); estado montado por leituras, falhas vindas das respostas a comandos |
+| `ZERO_INVALIDATED <motivo>` | a referência relativa foi removida: `link lost`, `target changed`, `bitrate changed`. Os limites, que são absolutos, não mudam; a recuperação do enlace **não** restaura a referência |
 | `LOCAL <comando> -> <resposta>` | comando executado pela interface local (botões) e sua resposta final |
 | `VIN_OUT_OF_RANGE` | tensão informada pelo motor fora de 6–16 V |
 
@@ -69,3 +77,11 @@ Os comandos obrigatórios da missão (`HELP`, `INFO`, `STATUS`, `MODE SPEED`, `M
 tools/rcl.py -p /dev/ttyACM0 INFO STATUS
 tools/rcl.py -p /dev/ttyACM0 "MONITOR 100" && tools/rcl.py --listen 10 > log.txt
 ```
+
+## Coordenadas absolutas e relativas (0.4.0)
+
+- **Absoluto** é a posição do motor (`0x7031`, centigraus). `POSITION`, `LIMIT POSITION` e os limites guardados são sempre absolutos.
+- **Relativo** existe só no StamPLC: `rel = abs − zero`. O motor não tem comando de zero, e o host nunca escreve nada no motor para isso.
+- **Voltas + residual:** `turns = floor(abs / 360)`, `residual ∈ [0, 360)`. Ex.: −540° → `turns=-2 residual=180.00`.
+- A referência é perdida no boot do StamPLC, na perda do enlace e em mudanças de TARGET/BITRATE. Um reset do motor **sem** perda de enlace detectada pode deixar a referência incoerente (ver [segurança](seguranca.md)).
+- O teto de segurança da janela (±36000°) é **absoluto**. Com a posição do motor fora dele (comum depois de muitas voltas nos modos SPEED/CURRENT), não é possível criar janela ali, nem com `LIMIT CENTER`.

@@ -1,6 +1,8 @@
 # Missão 002A: Consolidação da interface local e referência de posição relativa
 
-Estado: **escopo preliminar recebido em 2026-12-29; aguarda instrução definitiva. Nada implementado**, exceto o gesto A+C, já feito antes desta definição (commit `5b9803f`, firmware 0.3.3, **não gravado**).
+Estado: **instrução definitiva recebida em 2026-12-29; implementada (0.4.0, commit `c79b7fb`).** Gravação, testes físicos e investigação do reinício do motor em andamento. Relatório: [002A-relatorio-avaliacao.md](002A-relatorio-avaliacao.md) (a escrever).
+
+Decisões do coordenador sobre as perguntas abaixo: versão 0.4.0; ZERO e ZERO CLEAR só com a saída OFF confirmada; `RPOS` e `LIMIT RPOS` recusados sem zero (`ERR NO_ZERO`); edição REL por padrão, com opção ABS explícita; sem janela automática, mas com `LIMIT CENTER <half>` e CENTER LIMITS no display, com confirmação; invalidação também por "evidência confiável de reinicialização", sem heurística arbitrária de saltos, a investigar experimentalmente.
 
 ## Escopo preliminar (do coordenador)
 

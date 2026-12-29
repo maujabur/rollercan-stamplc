@@ -47,10 +47,13 @@ Cores (desde 0.3.1): rótulos e unidades em cinza claro e **números em destaque
 | --- | --- |
 | STATUS | ID, modo, velocidade, posição, corrente, tensão e temperatura (do motor), falhas (`unknown(fw<V3)` neste motor) |
 | SPEED | velocidade comandada e medida, limite de corrente e de velocidade, modo do motor |
-| POSITION | posição comandada e medida, erro, limite de corrente, aviso **NO SPEED LIMIT IN POS MODE** |
+| POSITION | `ABS` medida, voltas + residual, `REL` (ou `REL n/a (zero: <motivo>)`, em amarelo se foi invalidada), alvo em REL ou ABS, erro, limite de corrente, aviso **NO SPEED LIMIT IN POS MODE**. Menu: `SET REL/ABS` (REL por padrão com zero válido), `USE ABS/REL`, `ZERO`, `ZERO CLEAR` (com confirmação, saída OFF), `MODE`, `ENABLE`, `DISABLE`, `BACK` (rola; contador `item n/8`) |
 | CURRENT | corrente comandada e medida, velocidade medida, limite de corrente |
 | ENCODER | contador de detentes (só no modo ENCODER; ~43,8 por volta, não é ângulo), "angle: n/a (not validated)", estado do háptico (`HAPTIC ON` com saída ON no modo ENCODER) |
+| LIMITS | limite de corrente, posição mín./máx. em ABS, janela em REL (com zero válido), posição do zero. Menu: `SET I LIM`, `SET POS MIN/MAX` (REL ou ABS), `CENTER LIMITS`, `USE ABS/REL`. Tudo só com a saída OFF e com confirmação mostrando o comando e os limites resultantes |
 | DIAG | estado do TWAI e bitrate, quadros TX/RX, timeouts, erros de barramento, classificação do firmware do RollerCAN (`<V3`/`V3+`), versão do firmware do StamPLC, tensão de entrada do StamPLC |
+
+Edições de limite: `APPLY (confirm)` abre uma confirmação NO/YES com o comando e os limites resultantes. Uma mudança de zero, limite ou estado durante a edição a deixa desatualizada (RELOAD/CANCEL); se o zero sumir, uma edição REL é cancelada.
 
 Menu das telas de controle: `SET` (editar setpoint), `MODE <modo da tela>`, `ENABLE`, `DISABLE`, `BACK`. Itens indisponíveis aparecem em cinza e, se selecionados, explicam o motivo sem agir. Exemplos: `SET needs ENABLE first`, `MODE needs output OFF`, `ENABLE: select MODE first`.
 
