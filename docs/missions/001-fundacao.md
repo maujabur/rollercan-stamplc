@@ -2,6 +2,8 @@
 
 Data de início: 2026-12-28. Estado: **concluída**. Testes sem movimento pelo agente; primeiros testes de movimento pelo operador (relato qualitativo).
 
+Relatório para avaliação: [001-relatorio-avaliacao.md](001-relatorio-avaliacao.md).
+
 ## Enunciado (resumo)
 
 Criar uma bancada de pesquisa reutilizável: repositório público `maujabur/rollercan-stamplc`, investigação técnica das referências oficiais, arquitetura em camadas (board, CAN transport, driver, control core, CLI, interface local futura, telemetria), firmware de bancada com CLI serial e CAN, segurança operacional (saída desabilitada no boot, nenhuma escrita persistente no motor), testes automatizados, gravação no StamPLC e testes **sem movimento**. Instruções de movimento ficam com o operador. Não atualizar o firmware interno do RollerCAN. Não avançar para a Missão 002.
