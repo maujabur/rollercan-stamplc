@@ -10,7 +10,7 @@ Porta USB CDC nativa do StamPLC (`/dev/ttyACM*` no Linux). Uma linha por comando
 - `M <t_ms> <modo> <saida> <rpm> <graus> <mA> <V> <°C> <bits_falha>` são amostras do `MONITOR`; `#` marca comentário/cabeçalho.
 - Linha vazia: sem resposta.
 
-Códigos de erro: `UNKNOWN_CMD`, `MISSING_ARG`, `BAD_ARG`, `TOO_MANY_ARGS`, `TOO_LONG` (sintaxe); `RANGE` (fora do limite); `STATE` (estado não permite, ex.: setpoint com saída OFF); `LINK` (motor não respondeu); `FAULT` (motor em erro); `MISMATCH` (a leitura de confirmação diverge do valor escrito); `BUSY` (fila cheia); `INTERNAL`.
+Códigos de erro: `UNKNOWN_CMD`, `MISSING_ARG`, `BAD_ARG`, `TOO_MANY_ARGS`, `TOO_LONG` (sintaxe); `RANGE` (fora do limite); `STATE` (estado não permite, ex.: setpoint com saída OFF); `LINK` (motor não respondeu); `FAULT` (motor em erro); `MISMATCH` (a leitura de confirmação diverge do valor escrito); `BUSY` (fila cheia); `CONFLICT` (comando da interface local baseado num estado que já mudou; só ocorre com origem local); `INTERNAL`.
 
 ## Números
 
@@ -40,6 +40,7 @@ Decimais com até 2 casas: `[+-]dígitos[.dd]`. Três casas ou mais é `BAD_ARG`
 | `BITRATE [<bps>\|SCAN]` | `BPS` | 1000000, 500000, 125000 | saída não ON | muda só o bitrate do **host**; SCAN procura o motor |
 | `TARGET [<id>]` | `ID` | 0–255, exceto 0x00, 0xFE e 0xFF | saída não ON | ID do motor com que o host fala (o ID do motor não muda) |
 | `TRACE [ON\|OFF]` | `TR` | – | – | exibe cada quadro CAN: `T>` enviado; `R<+` resposta casada, `R<-` ignorada, `R<~` antiga descartada |
+| `SCREEN` | – | – | – | captura do framebuffer da interface local: `SCR BEGIN 240 135 RGB888`, 135 linhas `SCR <y> <hex>`, `SCR END`, `OK` (use `tools/screenshot.py`) |
 | `WATCHDOG [<ms>\|OFF]` | `WDG` | 500–600000 | – | desabilita a saída após esse tempo sem comando do operador (padrão OFF) |
 
 Os comandos obrigatórios da missão (`HELP`, `INFO`, `STATUS`, `MODE SPEED`, `MODE POSITION`, `MODE CURRENT`, `MODE ENCODER`, `SPEED`, `POSITION`, `CURRENT`, `ENABLE`, `DISABLE`, `MONITOR`) estão todos presentes. Os mnemônicos curtos seguem o princípio de *interfaces de comando compactas* do handbook.
@@ -57,6 +58,7 @@ Os comandos obrigatórios da missão (`HELP`, `INFO`, `STATUS`, `MODE SPEED`, `M
 | `FAULT` | falha com a saída ON; o host envia DISABLE |
 | `WATCHDOG` | tempo sem comando do operador esgotado; DISABLE |
 | `LEGACY_FW` | o motor não responde à consulta de status `0x02` (firmware < V3); estado montado por leituras, falhas vindas das respostas a comandos |
+| `LOCAL <comando> -> <resposta>` | comando executado pela interface local (botões) e sua resposta final |
 | `VIN_OUT_OF_RANGE` | tensão informada pelo motor fora de 6–16 V |
 
 ## Uso por script

@@ -53,6 +53,9 @@ struct Command {
   int32_t v2 = 0;  // segundo valor (LIMIT POSITION max)
   uint32_t u = 0;  // ms, bps ou ID
   char topic[12] = {0};  // HELP <tópico>
+  // Preenchidos fora do parser (service / interface local):
+  uint8_t origin = 0;      // 0 = serial, 1 = interface local
+  uint32_t expectRev = 0;  // != 0: rejeitar (ERR CONFLICT) se Snapshot::rev diferente
 };
 
 enum class ParseStatus : uint8_t { Ok, Empty, UnknownCommand, MissingArg, BadArg, TooManyArgs, TooLong };

@@ -43,6 +43,26 @@ struct Snapshot {
   // bits de falha só a partir das respostas a comandos (ENABLE/DISABLE/escritas).
   bool legacyFw = false;
   bool faultKnown = false;  // bits de falha vieram de um quadro de status real
+
+  // ---- Missão 002: estado compartilhado com a interface local (sem consultas CAN extras) ----
+  // Revisão do estado de controle: muda quando saída, modo, alvos, limites, ID-alvo ou enlace mudam,
+  // seja por comando da serial, da interface local ou por detecção no polling.
+  uint32_t rev = 1;
+  // Telemetria adquirida periodicamente pela tarefa de barramento. ms = instante da aquisição.
+  struct Telemetry {
+    bool valid = false;
+    uint32_t ms = 0;
+    int32_t speed = 0, pos = 0, current = 0, vin = 0;  // centi (RPM, graus, mA, V)
+    int32_t temp = 0;                                    // graus C (MCU do motor)
+    bool encoderValid = false;
+    int32_t encoder = 0;  // índice de detente (só no modo ENCODER)
+  } tele;
+  bool disableUnconfirmed = false;  // último DISABLE não confirmado: operador deve cortar a energia
+  uint32_t eventSeq = 0;            // incrementa a cada evento '!'
+  char lastEvent[64] = {0};
+  BusDiag diag{};                   // cópia periódica dos contadores do transporte
+  bool hostSupplyValid = false;
+  int32_t hostSupply = 0;           // centivolts (entrada do StamPLC = PWR-CAN)
 };
 
 struct BuildInfo {
@@ -53,6 +73,7 @@ struct BuildInfo {
   int canRxPin = -1;
   // Opcional: tensão de entrada do host (StamPLC), que também alimenta o RollerCAN via PWR-CAN.
   bool (*hostSupplyCentiV)(int32_t& out) = nullptr;
+  const char* uiInfo = "";  // interface local (geometria do display), para INFO
 };
 
 class Controller {
@@ -75,6 +96,7 @@ class Controller {
   uint32_t suggestedPollWaitMs() const;
 
   static constexpr uint32_t kPollMs = 250;
+  static constexpr uint32_t kTeleMs = 200;
   static constexpr int kLostAfterFailures = 3;
 
  private:
@@ -109,6 +131,9 @@ class Controller {
   void noteStatus(const proto::StatusInfo& st);
   void healthCheck(LineSink& out);
   void hostSupply(LineSink& out, bool warnOnly);
+  void acquireTelemetry();
+  void syncTargets();
+  void bumpRev();
   void monitorLine(LineSink& out);
   void linkFail(LineSink& out, const char* what, DErr e);
   void event(LineSink& out, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
@@ -124,6 +149,12 @@ class Controller {
   uint32_t nextPollMs_ = 0;
   uint32_t nextMonitorMs_ = 0;
   bool vinWarned_ = false;
+  uint32_t nextTeleMs_ = 0;
+  struct ControlSig {
+    uint8_t link, output, mode, target;
+    int32_t speedTarget, posTarget, curTarget;
+    Limits limits;
+  } sig_{};
 };
 
 }  // namespace rcl

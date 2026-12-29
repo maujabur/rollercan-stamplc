@@ -22,13 +22,13 @@ Aprovada pelo avaliador com as limitações experimentais registradas. Firmware 
 
 A ordem segue a orientação do avaliador (2026-12-28): **caracterizar o firmware original com instrumentação antes de atualizá-lo** e **atualizar antes de desenvolver trajetórias avançadas**. Assim, a atualização é comparada com uma linha de base medida, e as trajetórias são construídas sobre o firmware definitivo. Escopos e números são provisórios; cada missão será especificada pelo coordenador.
 
-### Missão 002: interface local (aguarda especificação)
+### Missão 002: interface local (em execução, 2026-12-28)
 
-Display ST7789V2 e três botões do StamPLC sobre a mesma camada `Controller`/`service`. Telas de status, velocidade, posição, corrente e encoder; edição pelos três botões; indicação clara de saída ON/OFF; `DISABLE` global por pressionamento longo. Conceito em [docs/interface-local.md](docs/interface-local.md).
+Display e três botões do StamPLC sobre a mesma camada `Controller`/`service`; ver [interface local](docs/interface-local.md) e o [registro da missão](docs/missions/002-interface-local.md).
 
 ### Caracterização instrumentada do firmware original (< V3) (planejado)
 
-Linha de base antes de qualquer atualização. Registro de dados via `MONITOR` e `tools/rcl.py` (CSV).
+Linha de base antes de qualquer atualização. **Somente com os recursos já disponíveis** (orientação de 2026-12-28): telemetria do RollerCAN, telemetria do StamPLC (INA226), comunicação serial, scripts de coleta no computador e geração de CSV e gráficos. Sem suportes impressos, massas calibradas, dinamômetros, encoders externos ou outros instrumentos mecânicos. A caracterização mecânica adicional fica **adiada, sem prazo**. Os scripts de coleta serão escritos nessa missão, não antes.
 - Movimento muito lento: menor velocidade estável, ripple e variação, ruído acústico, aquecimento. **Prioridade:** velocidades baixas inconstantes com o PID de fábrica.
 - Corrente de partida e cogging por posição do eixo, nos dois sentidos.
 - Modo posição: velocidade e overshoot em função do limite de corrente.
@@ -52,4 +52,5 @@ Depois da caracterização e antes das trajetórias avançadas. Procedimento ofi
 - Feedback háptico: modo ENCODER/DIAL do firmware interno (detentes ~44 por volta, medidos) e detentes e batentes implementados no host via modo corrente.
 - Periféricos I²C pelo slip ring (comandos CAN `0x13`–`0x16`, CAN→I²C).
 - Redutores e transmissões mecânicas; retenção passiva.
+- Caracterização mecânica com instrumentos (massas, dinamômetro, encoder externo, suportes impressos): adiada, sem prazo.
 - Mecânica: o diretório `mechanical/` será criado quando houver os primeiros modelos (suportes, acoplamentos e elementos compatíveis com o padrão Technic; o RollerCAN já tem furação compatível com LEGO e M3).

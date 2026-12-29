@@ -1,21 +1,91 @@
-# Interface local (conceito para a Missão 002)
+# Interface local (display + 3 botões do StamPLC)
 
-Hardware (documentado pelo fabricante, ainda não usado): display ST7789V2 de 1,14" (135×240) via SPI (MOSI 8, SCK 7, DC 6, CS 12, RST 3; backlight no PI4IOE5V6408 P7); botões A, B e C e LED RGB no expansor PI4IOE5V6408 (I²C 0x43, SDA 13, SCL 15); buzzer no GPIO 44. Bibliotecas candidatas: M5StamPLC 1.2.1 + M5Unified/M5GFX.
+Implementada na Missão 002 (firmware 0.3.x). O código fica em `firmware/lib/rcl_core/ui_model.*` e `ui_input.*` (lógica, testada no host) e em `firmware/src/ui_task.*` (desenho e leitura dos botões).
 
-## Integração
+## Hardware e bibliotecas
 
-- Uma tarefa `ui` de baixa prioridade lê `service::latest()` para desenhar e chama `service::submit()` com os mesmos `Command` da CLI. Nenhuma lógica de controle na UI.
-- O pressionamento longo (sugestão: 1 s em qualquer botão) envia `DISABLE` como `urgent`. A ação deve funcionar em qualquer tela e mesmo durante a edição.
-- A UI e a CLI veem o mesmo estado. Mudanças feitas por uma aparecem na outra pelo `Snapshot`.
+- Display ST7789V2 de 1,14": painel 135×240, usado em paisagem com **240×135, rotação 0** do M5GFX (`INFO` → `ui.display=240x135 rotation=0`). A orientação física em relação aos botões precisa ser confirmada pelo operador.
+- Botões A, B e C e backlight no expansor PI4IOE5V6408 (I²C 0x43); tensão de entrada pelo INA226 (0x40).
+- Bibliotecas oficiais: **M5Unified 0.3.2 + M5GFX 0.3.2**, que detectam o StamPLC e configuram painel, botões e INA226. A biblioteca M5StamPLC não é usada: ela acrescenta relés (grava-os em OFF no `begin`), Modbus e SD, nada disso necessário aqui. Sem LVGL: texto e retângulos do M5GFX, desenhados num sprite de 240×135×16 bits (64,8 kB) e enviados inteiros ao painel só quando o conteúdo muda.
 
-## Telas
+## Layout
 
-1. **Status:** saída ON/OFF com cor de fundo inequívoca, enlace (UP/LOST, nunca "OK" quando é UNKNOWN), modo, falhas, tensão.
-2. **Velocidade**, 3. **Posição**, 4. **Corrente:** alvo, valor real, limite; edição do alvo.
-5. **Encoder:** contagem e graus.
+```
++------------------------------------------------------+
+| TELA          CAN UP                    [ DISABLED ] |  cabeçalho: saída sempre visível
+|------------------------------------------------------|
+| 6 linhas de conteúdo (moldura: ciano = menu,         |
+|  amarelo = edição, vermelho = confirmação)           |
+|------------------------------------------------------|
+| alerta (vermelho = segurança, amarelo = aviso)        |
+| [ < PREV ]   [ MENU hold:OFF ]   [ NEXT > ]           |  funções atuais de A | B | C
++------------------------------------------------------+
+```
 
-## Navegação proposta
+Indicador de saída: `DISABLED` (verde escuro), `ENABLED` (vermelho), `OUT ?` (magenta: estado não confirmado) e `OFF ???` (magenta: o último DISABLE não foi confirmado). Neste último caso, o alerta mostra `OFF NOT CONFIRMED: CUT POWER`.
 
-A: próxima tela · B: entrar/sair do modo de edição · C: em edição, alterna o passo (×0,1 / ×1 / ×10); com o eixo do motor como knob em modo encoder, a avaliar. Os valores editados só são enviados após confirmação, nunca a cada clique, para evitar movimentos inesperados.
+Cores dos valores: ciano = telemetria atual; cinza com `(stale)` = mais velha que 1 s ou enlace caído; `--` = nunca lida.
 
-Seguir o princípio do handbook *Disponibilidade funcional na linguagem do usuário*: indicar o que o operador pode fazer ("motor sem energia: alimente 6–16 V") em vez de estados internos.
+## Botões
+
+| Estado | A | B (clique) | C | B mantido 0,8 s |
+| --- | --- | --- | --- | --- |
+| Navegação | tela anterior | abre o menu (telas de controle) | próxima tela | **DISABLE** |
+| Menu | item anterior | seleciona | próximo item | **DISABLE** |
+| Edição | diminui (repetição ao manter; acelera ×10 após 1,5 s e ×100 após 3,5 s) | menu de edição | aumenta | **DISABLE** |
+| Menu de edição | item anterior | APPLY / STEP / CANCEL | próximo item | **DISABLE** |
+| Confirmação | alterna NO/YES (padrão **NO**) | confirma a opção marcada | alterna | **DISABLE** |
+
+- Debounce de 30 ms. Um clique conta ao soltar o botão. Manter A ou C pressionado repete a cada 120 ms a partir de 450 ms.
+- **DISABLE global:** B mantido por 0,8 s, em qualquer tela e estado. O comando vai para a frente da fila, a edição é cancelada e o valor editado é descartado. É uma **parada operacional por software, não uma parada de emergência certificada**.
+
+## Telas (navegação circular)
+
+| Tela | Conteúdo |
+| --- | --- |
+| STATUS | ID, modo, velocidade, posição, corrente, tensão e temperatura (do motor), falhas (`unknown(fw<V3)` neste motor) |
+| SPEED | velocidade comandada e medida, limite de corrente e de velocidade, modo do motor |
+| POSITION | posição comandada e medida, erro, limite de corrente, aviso **NO SPEED LIMIT IN POS MODE** |
+| CURRENT | corrente comandada e medida, velocidade medida, limite de corrente |
+| ENCODER | contador de detentes (só no modo ENCODER; ~43,8 por volta, não é ângulo), "angle: n/a (not validated)", estado do háptico (`HAPTIC ON` com saída ON no modo ENCODER) |
+| DIAG | estado do TWAI e bitrate, quadros TX/RX, timeouts, erros de barramento, classificação do firmware do RollerCAN (`<V3`/`V3+`), versão do firmware do StamPLC, tensão de entrada do StamPLC |
+
+Menu das telas de controle: `SET` (editar setpoint), `MODE <modo da tela>`, `ENABLE`, `DISABLE`, `BACK`. Itens indisponíveis aparecem em cinza e, se selecionados, explicam o motivo sem agir. Exemplos: `SET needs ENABLE first`, `MODE needs output OFF`, `ENABLE: select MODE first`.
+
+## Regras de segurança
+
+- Nenhum movimento ou habilitação no boot ou ao entrar numa tela. **Navegar nunca muda o modo do motor.**
+- `MODE` e `ENABLE` exigem confirmação, com NO como padrão. Seguem as regras do núcleo: MODE só com a saída OFF, setpoints neutros e ENABLE neutro.
+- Valores em edição **não são enviados** ao motor. Só `APPLY` envia, uma única vez, e com o mesmo comando que a CLI usaria (`SPEED 0.05`, por exemplo).
+- `SET` só abre com a saída ON e no modo da tela. A edição começa no alvo atual e fica limitada aos limites do host (velocidade, corrente, janela de posição).
+- Passos: velocidade 0,01 / 0,1 / 1 / 10 RPM; posição 0,1 / 1 / 10 / 90°; corrente 0,1 / 1 / 10 mA. `STEP` troca o passo e volta à edição.
+- Perda do enlace: edição, menu e confirmação são cancelados (`LINK LOST: edit cancelled`) e o menu não abre sem enlace.
+- Alvos deixados no motor por uma sessão anterior são **lidos** no boot e na recuperação do enlace. A tela mostra o valor real, não um zero presumido.
+
+## Convivência com a CLI e política de conflitos
+
+- Interface local e CLI enviam comandos à mesma fila (`service::submit`) e ao mesmo `Controller`. A interface lê apenas o `Snapshot` publicado (`service::latest`). **Desenhar não gera tráfego CAN**: a telemetria é adquirida pela tarefa de barramento a cada 200 ms.
+- Comandos locais aparecem na serial como evento `! LOCAL <comando> -> <resultado>`. As linhas de resposta (`OK`/`ERR`) não são impressas na serial, para preservar o contrato de scripts.
+- **Revisão de controle (`Snapshot::rev`):** muda quando saída, modo, alvos, limites, ID-alvo ou enlace mudam, por qualquer origem. A telemetria não altera a revisão.
+- **Política determinística:** vale o primeiro comando processado pela tarefa de barramento. Uma edição local guarda a revisão do início.
+  - Se o estado mudar antes da confirmação (por exemplo, `SPEED 2` ou `DISABLE` pela serial), a edição é marcada como desatualizada. O menu de edição passa a oferecer só `RELOAD` (recomeça a partir do valor atual) e `CANCEL`.
+  - Se a mudança ocorrer na janela entre o `APPLY` e o processamento, o Controller rejeita o comando local com `ERR CONFLICT` e nada é aplicado.
+  - Confirmações pendentes (ENABLE/MODE) são canceladas se o estado mudar.
+  - `DISABLE` nunca é condicionado.
+
+## Desempenho
+
+| Atividade | Tarefa / núcleo | Período |
+| --- | --- | --- |
+| CAN: comandos, verificação de saúde, watchdog | `bus`, núcleo 0, prioridade 2 | por comando; saúde a 250 ms |
+| Telemetria para o Snapshot | `bus` | 200 ms (6 leituras `0x11`) |
+| Botões (M5Unified, I²C) | `ui`, núcleo 1, prioridade 1 | 10 ms |
+| Desenho | `ui` | até 10 Hz, só quando a View muda |
+| INA226 (entrada do StamPLC) | `ui` | 1 s |
+| Leitura serial | `loop`, núcleo 1 | contínua |
+
+O barramento I²C interno é usado só pela tarefa `ui`. A tensão de entrada fica num cache que o Controller lê.
+
+## Captura de tela
+
+`tools/screenshot.py -o tela.png` envia `SCREEN` e grava o **framebuffer** que o firmware enviou ao painel. É evidência do conteúdo desenhado, **não** da legibilidade física, das cores reais ou da orientação do painel. Para isso, fotografar o display.

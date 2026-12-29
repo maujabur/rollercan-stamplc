@@ -72,6 +72,8 @@ void Controller::event(LineSink& out, const char* fmt, ...) {
   vsnprintf(buf + 2, sizeof buf - 2, fmt, ap);
   va_end(ap);
   out.line(buf);
+  snprintf(s_.lastEvent, sizeof s_.lastEvent, "%s", buf + 2);
+  s_.eventSeq++;
 }
 
 void Controller::error(LineSink& out, const char* code, const char* fmt, ...) {
@@ -213,15 +215,18 @@ bool Controller::disableConfirmed(LineSink* out, bool announce) {
     }
     if (r == DErr::Ok && !on) {
       s_.output = Output::Off;
+      s_.disableUnconfirmed = false;
       return true;
     }
     if (r != DErr::Ok) {  // confirmação indisponível, mas o motor reconheceu o comando
       s_.output = Output::Off;
+      s_.disableUnconfirmed = false;
       if (announce && out) event(*out, "DISABLE acknowledged, readback unavailable");
       return true;
     }
   }
   s_.output = Output::Unknown;
+  s_.disableUnconfirmed = true;
   return false;
 }
 
@@ -253,6 +258,17 @@ void Controller::execute(const ParseResult& pr, LineSink& out) {
   }
   lastOpMs_ = bus_.nowMs();
   const Command& c = pr.cmd;
+  // Conflito de edição: um comando condicionado (interface local) só é aplicado se o estado de controle
+  // não mudou desde que o operador começou a editar. DISABLE nunca é condicionado.
+  if (c.expectRev && c.cmd != Cmd::Disable && c.expectRev != s_.rev) {
+    error(out, "CONFLICT", "state changed since the edit started (rev %lu -> %lu); nothing applied",
+          static_cast<unsigned long>(c.expectRev), static_cast<unsigned long>(s_.rev));
+    return;
+  }
+  struct RevGuard {
+    Controller* c;
+    ~RevGuard() { c->bumpRev(); }
+  } guard{this};
   switch (c.cmd) {
     case Cmd::Help: cmdHelp(c, out); break;
     case Cmd::Info: cmdInfo(out); break;
@@ -294,6 +310,7 @@ void Controller::cmdInfo(LineSink& out) {
   reply(out, "limits.speed_rpm=%s limits.current_mA=%s limits.position_deg=%s..%s", Cs(s_.limits.speedMax).b,
         Cs(s_.limits.currentMax).b, Cs(s_.limits.posMin).b, Cs(s_.limits.posMax).b);
   hostSupply(out, false);
+  if (build_.uiInfo && build_.uiInfo[0]) reply(out, "ui.%s", build_.uiInfo);
   if (drv_.ping() != DErr::Ok) {
     reply(out, "motor.link=NO_RESPONSE");
     ok(out);
@@ -730,7 +747,7 @@ void Controller::cmdBitrate(const Command& c, LineSink& out) {
 // ---------------------------------------------------------------- periódico
 
 uint32_t Controller::suggestedPollWaitMs() const {
-  uint32_t w = kPollMs;
+  uint32_t w = kTeleMs < kPollMs ? kTeleMs : kPollMs;
   if (s_.monitorMs && s_.monitorMs < w) w = s_.monitorMs;
   return w;
 }
@@ -759,6 +776,8 @@ void Controller::boot(LineSink& out) {
   StatusInfo st;
   bool fresh = false;
   getStatus(st, fresh, &out);
+  syncTargets();
+  bumpRev();
 }
 
 void Controller::healthCheck(LineSink& out) {
@@ -783,6 +802,7 @@ void Controller::healthCheck(LineSink& out) {
     }
     return;
   }
+  if (wasLost || first) syncTargets();
   if (wasLost) {
     event(out, "LINK_RESTORED");
     if (on) {
@@ -843,14 +863,72 @@ void Controller::monitorLine(LineSink& out) {
         Cs(sp).b, Cs(po).b, Cs(cu).b, Cs(vi).b, (long)te, s_.fault);
 }
 
+void Controller::bumpRev() {
+  ControlSig n{};
+  n.link = static_cast<uint8_t>(s_.link);
+  n.output = static_cast<uint8_t>(s_.output);
+  n.mode = static_cast<uint8_t>(s_.mode);
+  n.target = drv_.target();
+  n.speedTarget = s_.speedTarget;
+  n.posTarget = s_.posTarget;
+  n.curTarget = s_.curTarget;
+  n.limits = s_.limits;
+  if (memcmp(&n, &sig_, sizeof n) != 0) {
+    sig_ = n;
+    s_.rev++;
+  }
+}
+
+// Telemetria para o estado compartilhado. Leituras 0x11 somente (sem escrita). A interface local desenha a
+// partir daqui, sem consultas próprias.
+void Controller::acquireTelemetry() {
+  Snapshot::Telemetry t = s_.tele;
+  int32_t v;
+  bool ok = true;
+  if ((ok = (drv_.read(kPActSpeed, v) == DErr::Ok))) t.speed = v;
+  if (ok && (ok = (drv_.read(kPActPosition, v) == DErr::Ok))) t.pos = v;
+  if (ok && (ok = (drv_.read(kPActCurrent, v) == DErr::Ok))) t.current = v;
+  if (ok && (ok = (drv_.read(kPVin, v) == DErr::Ok))) t.vin = v;
+  if (ok && (ok = (drv_.read(kPTemp, v) == DErr::Ok))) t.temp = v;
+  t.encoderValid = false;
+  if (ok && s_.mode == MotorMode::Encoder && drv_.read(kPEncoder, v) == DErr::Ok) {
+    t.encoder = v;
+    t.encoderValid = true;
+  }
+  if (ok) {
+    t.valid = true;
+    t.ms = bus_.nowMs();
+  }
+  s_.tele = t;  // em falha mantém valores e carimbo antigos: a interface os mostra como desatualizados
+}
+
+// Lê os alvos que estão no motor (podem ter sobrado de uma sessão anterior). Só leitura: o host passa a
+// exibir o valor real em vez de presumir zero. ENABLE e MODE continuam neutralizando antes de habilitar.
+void Controller::syncTargets() {
+  int32_t v;
+  if (drv_.read(kPSpeed, v) == DErr::Ok) s_.speedTarget = v;
+  if (drv_.read(kPPosition, v) == DErr::Ok) s_.posTarget = v;
+  if (drv_.read(kPCurrent, v) == DErr::Ok) s_.curTarget = v;
+}
+
 void Controller::poll(LineSink& out) {
+  struct RevGuard {
+    Controller* c;
+    ~RevGuard() { c->bumpRev(); }
+  } guard{this};
   const uint32_t now = bus_.nowMs();
+  bus_.diag(s_.diag);
+  if (build_.hostSupplyCentiV) s_.hostSupplyValid = build_.hostSupplyCentiV(s_.hostSupply);
   // watchdog de inatividade do operador
   if (s_.watchdogMs && s_.output == Output::On && (now - lastOpMs_) > s_.watchdogMs) {
     bool good = disableConfirmed(&out, false);
     event(out, "WATCHDOG no operator command for %lu ms; DISABLE -> %s", (unsigned long)s_.watchdogMs,
           good ? "OFF confirmed" : "NOT confirmed");
     lastOpMs_ = now;
+  }
+  if (s_.link == Link::Up && now >= nextTeleMs_) {
+    nextTeleMs_ = now + kTeleMs;
+    acquireTelemetry();
   }
   if (now < nextPollMs_) return;
   nextPollMs_ = now + (s_.link == Link::Lost ? 1000 : suggestedPollWaitMs());

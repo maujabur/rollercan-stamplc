@@ -1,5 +1,13 @@
 # Changelog (firmware de bancada)
 
+## 0.3.0 (2026-12-28), Missão 002
+- Interface local: display 240×135 e botões A/B/C (M5Unified/M5GFX 0.3.2); telas STATUS, SPEED, POSITION, CURRENT, ENCODER e DIAG; menus, edição com confirmação e passos finos (0,01 RPM), confirmação NO/YES para MODE e ENABLE, DISABLE global com B mantido por 0,8 s.
+- Mesma camada de controle para CLI e interface; política de conflito por revisão (`ERR CONFLICT`); comandos locais registrados na serial como `! LOCAL ...`.
+- Telemetria periódica (200 ms) no estado compartilhado; alvos deixados no motor são lidos no boot e na recuperação do enlace.
+- Console serial reescrito (TX direto na FIFO do USB Serial/JTAG): sem as perdas medidas com o HWCDC (decisão 0006).
+- `SCREEN`: captura do framebuffer (`tools/screenshot.py`). `INFO` mostra a geometria do display.
+- Ferramentas: `tools/serial_stress.py` (integridade da serial).
+
 ## 0.2.2 (2026-12-28)
 - Texto do `ENCODER`/HELP: ~43,8 detentes por volta, confirmado em bancada (220 em ~5 voltas).
 

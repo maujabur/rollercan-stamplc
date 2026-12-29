@@ -1,35 +1,45 @@
 #include "board.h"
 
 #include <Arduino.h>
-#include <Wire.h>
+#include <M5Unified.h>
+
+#include "console.h"
 
 namespace board {
 
 namespace {
-constexpr int kI2cSda = 13;
-constexpr int kI2cScl = 15;
-constexpr uint8_t kIna226Addr = 0x40;
+portMUX_TYPE gMux = portMUX_INITIALIZER_UNLOCKED;
+bool gSupplyValid = false;
+int32_t gSupply = 0;
 }  // namespace
 
 void init() {
-  Serial.setTxBufferSize(4096);  // antes de begin(): absorve rajadas como HELP
-  Serial.begin(115200);       // ignorado em USB CDC nativo; mantido por clareza
-  // Sem terminal conectado o HWCDC descarta sem bloquear. Com terminal conectado, o timeout permite
-  // entregar rajadas (HELP); com timeout 0 bytes eram perdidos. 50 ms limita o atraso se o terminal pausar.
-  Serial.setTxTimeoutMs(50);
-  Wire.begin(kI2cSda, kI2cScl, 100000);
-  Wire.setTimeOut(20);
+  console::begin();  // USB Serial/JTAG (HWCDC do Arduino-ESP32), ver console.cpp
+
+  auto cfg = M5.config();
+  cfg.serial_baudrate = 0;   // a Serial (HWCDC) é iniciada por console::begin()
+  cfg.internal_spk = false;  // buzzer (GPIO 44) desligado
+  cfg.internal_mic = false;
+  cfg.internal_imu = false;
+  cfg.external_imu = false;
+  cfg.external_rtc = false;
+  cfg.clear_display = true;
+  M5.begin(cfg);
 }
 
-bool readSupplyCentiV(int32_t& out) {
-  Wire.beginTransmission(kIna226Addr);
-  Wire.write(0x02);  // Bus Voltage Register
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(static_cast<int>(kIna226Addr), 2) != 2) return false;
-  uint16_t raw = static_cast<uint16_t>(Wire.read() << 8);
-  raw |= static_cast<uint16_t>(Wire.read());
-  out = static_cast<int32_t>((static_cast<uint32_t>(raw) * 125 + 500) / 1000);  // 1,25 mV/LSB -> centivolts
-  return true;
+bool cachedSupplyCentiV(int32_t& out) {
+  portENTER_CRITICAL(&gMux);
+  bool v = gSupplyValid;
+  out = gSupply;
+  portEXIT_CRITICAL(&gMux);
+  return v;
+}
+
+void storeSupplyCentiV(bool valid, int32_t centiV) {
+  portENTER_CRITICAL(&gMux);
+  gSupplyValid = valid;
+  gSupply = centiV;
+  portEXIT_CRITICAL(&gMux);
 }
 
 }  // namespace board
