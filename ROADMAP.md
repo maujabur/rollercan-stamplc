@@ -22,13 +22,15 @@ Aprovada pelo avaliador com as limitações experimentais registradas. Firmware 
 
 A ordem segue a orientação do avaliador (2026-12-28): **caracterizar o firmware original com instrumentação antes de atualizá-lo** e **atualizar antes de desenvolver trajetórias avançadas**. Assim, a atualização é comparada com uma linha de base medida, e as trajetórias são construídas sobre o firmware definitivo. Escopos e números são provisórios; cada missão será especificada pelo coordenador.
 
-### Missão 002: interface local (implementada em 2026-12-28; validada pelo operador em 2026-12-29; aguarda avaliação)
+### Missão 002: interface local: **aprovada** em 2026-12-29
 
-Melhorias pedidas pelo operador, ainda não implementadas: ajuste de `LIMIT POSITION` pela interface; troca de passo com menos cliques; zero de posição no host (offset) e/ou exibição por volta + ângulo. Não há comando de zero no protocolo, e a calibração está fora do escopo.
+Validada pelo operador (10/10 passos) na versão 0.3.2. Ver [interface local](docs/interface-local.md) e o [relatório](docs/missions/002-relatorio-avaliacao.md).
 
-Display e três botões do StamPLC sobre a mesma camada `Controller`/`service`; ver [interface local](docs/interface-local.md) e o [registro da missão](docs/missions/002-interface-local.md).
+### Missão 002A: consolidação (escopo preliminar; aguarda instrução definitiva)
 
-### Caracterização instrumentada do firmware original (< V3) (planejado)
+Gesto A+C (implementado antes do escopo, 0.3.3, não gravado); limites de posição e corrente pela interface; posição em voltas + ângulo; referência de posição relativa no host (ZERO, consulta, remoção), sem mudar os comandos absolutos. Ver [Missão 002A](docs/missions/002A-consolidacao.md), com proposta e perguntas.
+
+### Missão 003: caracterização instrumentada do firmware original (< V3) (planejado)
 
 Linha de base antes de qualquer atualização. **Somente com os recursos já disponíveis** (orientação de 2026-12-28): telemetria do RollerCAN, telemetria do StamPLC (INA226), comunicação serial, scripts de coleta no computador e geração de CSV e gráficos. Sem suportes impressos, massas calibradas, dinamômetros, encoders externos ou outros instrumentos mecânicos. A caracterização mecânica adicional fica **adiada, sem prazo**. Os scripts de coleta serão escritos nessa missão, não antes.
 - Movimento muito lento: menor velocidade estável, ripple e variação, ruído acústico, aquecimento. **Prioridade:** velocidades baixas inconstantes com o PID de fábrica.

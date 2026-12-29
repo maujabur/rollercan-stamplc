@@ -1,6 +1,6 @@
 # Missão 002: Interface local do RollerCAN Research Lab
 
-Início: 2026-12-28. Estado: **implementada e validada fisicamente pelo operador em 2026-12-29** (10/10 passos OK, qualitativo; firmware 0.3.2). Aguarda avaliação. Relatório: [002-relatorio-avaliacao.md](002-relatorio-avaliacao.md).
+Início: 2026-12-28. Estado: **aprovada em 2026-12-29**, após a validação física pelo operador (10/10 passos OK, qualitativo; firmware 0.3.2). Consolidação na [Missão 002A](002A-consolidacao.md). Relatório: [002-relatorio-avaliacao.md](002-relatorio-avaliacao.md).
 
 ## Enunciado (resumo)
 

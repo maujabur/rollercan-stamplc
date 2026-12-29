@@ -1,6 +1,6 @@
 # Relatório de avaliação: Missão 002 (Interface local)
 
-Data: 2026-12-28; validação física em 2026-12-29 (§0). Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.3.0**, build do commit `34d6d15` (`INFO` → `git=34d6d1531`).
+Data: 2026-12-28; validação física em 2026-12-29 (§0). **Estado: aprovada pelo avaliador em 2026-12-29**, após a validação física dos dez passos na versão 0.3.2. Repositório: <https://github.com/maujabur/rollercan-stamplc>. Firmware gravado no StamPLC: **0.3.0**, build do commit `34d6d15` (`INFO` → `git=34d6d1531`).
 
 ## 0. Atualização de 2026-12-29: validação física pelo operador
 
