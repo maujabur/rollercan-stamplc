@@ -23,7 +23,6 @@ Display ST7789V2 e três botões do StamPLC sobre a mesma camada `Controller`/`s
 
 - Caracterização de movimento muito lento: menor velocidade estável, ripple, ruído acústico, aquecimento. **Prioridade:** o operador observou velocidades baixas inconstantes com o PID de fábrica.
 - Trajetórias com rampas de aceleração/desaceleração geradas no host (perfil trapezoidal / S-curve). **Prioridade:** o modo posição do motor não limita a velocidade, e os movimentos de posição foram rápidos.
-- Contagem precisa de detentes por volta no modo encoder (código: ~43,8; estimativa de bancada: ~36).
 - PID: leitura e ajuste controlado (escrita em RAM, nunca em flash sem comando explícito), medição de overshoot e tempo de acomodação.
 - Feedback háptico: avaliar o modo DIAL/encoder do firmware interno (baseado em SmartKnob) e detentes e batentes implementados no host via modo corrente.
 - Periféricos I²C pelo slip ring (comandos CAN `0x13`–`0x16`, CAN→I²C).

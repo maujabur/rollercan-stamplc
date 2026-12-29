@@ -68,7 +68,7 @@ DISABLE
 
 ```
 MODE ENCODER
-ENCODER        -> gire à mão: conta detentes (código: ~43,8 por volta; 1ª bancada: ~36 estimado). Conte 5 voltas exatas
+ENCODER        -> gire à mão: conta detentes: ~43,8 por volta (código), ~44 medido em bancada
 ```
 
 Com a saída OFF, há torque de detente ao girar o eixo? Depois `ENABLE` e repita, e então `DISABLE`. Registre a diferença.

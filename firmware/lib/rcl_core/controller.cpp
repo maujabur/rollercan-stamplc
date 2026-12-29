@@ -464,9 +464,9 @@ void Controller::cmdEncoder(const Command& c, LineSink& out) {
   DErr e = drv_.read(kPEncoder, v);
   if (e != DErr::Ok) return linkFail(out, "ENCODER", e);
   // 0x7033 é o índice de detente do modo háptico (current_position do SmartKnob, firmware V2 e V4),
-  // não um ângulo. Código: 8,2258 graus por detente (~43,8 por volta). Bancada 2026-12-28: operador estimou ~36/volta.
+  // não um ângulo. Código: 8,2258 graus por detente (~43,8 por volta). Bancada 2026-12-28: 220 em ~5 voltas (~44).
   reply(out, "encoder_counts=%ld (detent index of the internal haptic mode, valid only in MODE ENCODER)", static_cast<long>(v));
-  reply(out, "note=firmware code: 8.2258 deg/detent (~43.8 per rev); bench estimate ~36 per rev; not an angle sensor, use POSITION readback");
+  reply(out, "note=8.2258 deg/detent, ~43.8 per rev (fw code; bench 2026-12-28: 220 in ~5 rev); not an angle sensor, use POSITION readback");
   ok(out);
 }
 

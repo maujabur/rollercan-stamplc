@@ -1,5 +1,8 @@
 # Changelog (firmware de bancada)
 
+## 0.2.2 (2026-12-28)
+- Texto do `ENCODER`/HELP: ~43,8 detentes por volta, confirmado em bancada (220 em ~5 voltas).
+
 ## 0.2.1 (2026-12-28)
 - Aviso de que o modo POSITION não tem limite de velocidade no motor (limitado só pela corrente).
 - `ENCODER` reportado como índice de detente do modo háptico, não ângulo.

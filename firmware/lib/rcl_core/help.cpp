@@ -55,7 +55,7 @@ const char* const kUnits[] = {
     "  position  degrees, signed, res. 0.01        example: POSITION 90   POSITION -720.25",
     "  current   mA, signed, res. 0.01             example: CURRENT 150",
     "  voltage   V (read-only)   temperature  degrees C (read-only, MCU)",
-    "  encoder   detent index of the internal haptic mode (integer; ~43.8/rev per fw code, ~36 bench est.)",
+    "  encoder   detent index of the internal haptic mode (integer; ~43.8 per rev, bench-confirmed)",
     "More than 2 decimals is an error (no silent rounding). Numbers: [+-]digits[.dd]",
     "Defaults: speed limit 300 rpm (SPEED mode only), current limit 300 mA, position window -3600..3600 deg",
     "Ceilings (rebuild to change): 1500 rpm, 500 mA, +-36000 deg",
