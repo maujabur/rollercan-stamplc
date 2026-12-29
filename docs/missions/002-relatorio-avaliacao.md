@@ -85,7 +85,7 @@ Os mesmos da Missão 001: **bancada (agente)**, **bancada (operador)**, **frameb
 
 ## 8. Engineering Handbook
 
-- **Correção obrigatória:** a entrada *Saída serial íntegra no USB Serial/JTAG do ESP32-S3*, publicada após a Missão 001, recomendava `write` + `flush()`. A medição desta missão mostrou que isso perde dados. A entrada foi atualizada com o novo procedimento, as medições e a observação sobre o driver IDF e o stub do esptool (ver §0 após a publicação).
+- **Correção obrigatória:** a entrada *Saída serial íntegra no USB Serial/JTAG do ESP32-S3*, publicada após a Missão 001, recomendava `write` + `flush()`. A medição desta missão mostrou que isso perde dados. A entrada foi atualizada com o novo procedimento, as medições e a observação sobre o driver IDF e o stub do esptool: handbook [`b74a398`](https://github.com/maujabur/engineering-handbook/commit/b74a3980bae696fe00ed4433b375c0df5ea25389), evidências fixadas no commit `dfd7b5c` deste repositório.
 - **Avaliado, não publicado:** a interface local é específica do projeto e não tem utilidade transversal suficiente. O padrão de revisão de controle para conflitos entre interfaces é próximo da proposta de princípio ainda pendente e de P001; fica como candidato, sem duplicar.
 
 ## 9. Recomendações
