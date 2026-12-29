@@ -84,4 +84,4 @@ tools/rcl.py -p /dev/ttyACM0 "MONITOR 100" && tools/rcl.py --listen 10 > log.txt
 - **Relativo** existe só no StamPLC: `rel = abs − zero`. O motor não tem comando de zero, e o host nunca escreve nada no motor para isso.
 - **Voltas + residual:** `turns = floor(abs / 360)`, `residual ∈ [0, 360)`. Ex.: −540° → `turns=-2 residual=180.00`.
 - A referência é perdida no boot do StamPLC, na perda do enlace e em mudanças de TARGET/BITRATE. Um reset do motor **sem** perda de enlace detectada pode deixar a referência incoerente (ver [segurança](seguranca.md)).
-- O teto de segurança da janela (±36000°) é **absoluto**. Com a posição do motor fora dele (comum depois de muitas voltas nos modos SPEED/CURRENT), não é possível criar janela ali, nem com `LIMIT CENTER`.
+- A janela de posição tem **largura** máxima de 72000° e pode estar em qualquer coordenada absoluta representável (±21.000.000°). Assim, `ZERO` + `LIMIT CENTER 3600` funciona mesmo com a posição acumulada em centenas de milhares de graus (0.4.1; ver decisão 0003). A largura da janela não é o deslocamento máximo de um comando.

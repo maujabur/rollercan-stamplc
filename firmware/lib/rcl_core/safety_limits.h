@@ -19,7 +19,13 @@ struct Limits {
 constexpr Limits kDefaultLimits = {300 * 100, 300 * 100, -3600 * 100, 3600 * 100};
 
 // Teto compilado: o comando LIMIT não ultrapassa isto. Mudar exige recompilar.
-constexpr Limits kCeilingLimits = {1500 * 100, 500 * 100, -36000 * 100, 36000 * 100};
+// Posição (revisão de 2026-12-29, Missão 002A): o teto NÃO restringe a coordenada absoluta acumulada do motor
+// (que pode passar de 387.000 graus após muitas voltas nos modos SPEED/CURRENT). Os extremos da janela só
+// precisam ser representáveis pelo protocolo (+-21.000.000 graus = +-kCentiMax centigraus); a restrição de
+// segurança passa a ser a LARGURA da janela (kMaxWindowWidth), igual à amplitude antes permitida (-36000..36000).
+// Largura da janela != deslocamento máximo de um comando (ver docs/decisions/0003-limites-iniciais.md).
+constexpr Limits kCeilingLimits = {1500 * 100, 500 * 100, -2100000000, 2100000000};
+constexpr int64_t kMaxWindowWidth = 72000LL * 100;  // centigraus
 
 // Faixa de alimentação do RollerCAN (documentada): 6-16 V. O StamPLC repassa a tensão de entrada.
 constexpr int32_t kVinMinCenti = 6 * 100;

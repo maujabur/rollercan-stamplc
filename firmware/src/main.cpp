@@ -14,7 +14,7 @@
 #ifndef FW_GIT
 #define FW_GIT "nogit"
 #endif
-#define FW_VERSION "0.4.0"
+#define FW_VERSION "0.4.1"
 
 static TwaiBus gBus;
 

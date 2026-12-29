@@ -262,7 +262,7 @@ void UiModel::clampEdit(const Snapshot& s) {
       if (!absToRel(s.zeroAbs, kCeilingLimits.posMin, lo)) lo = -kCentiMax;
       if (!absToRel(s.zeroAbs, kCeilingLimits.posMax, hi)) hi = kCentiMax;
       break;
-    case Target::CenterHalf: lo = 0; hi = kCeilingLimits.posMax; break;
+    case Target::CenterHalf: lo = 0; hi = static_cast<int32_t>(kMaxWindowWidth / 2); break;
   }
   if (editValue_ < lo) editValue_ = lo;
   if (editValue_ > hi) editValue_ = hi;

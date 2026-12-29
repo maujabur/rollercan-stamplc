@@ -1,5 +1,8 @@
 # Changelog (firmware de bancada)
 
+## 0.4.1 (2026-12-29), Missão 002A
+- Política de limites revisada: a janela de posição não restringe mais a coordenada absoluta acumulada; os extremos só precisam ser representáveis pelo protocolo (±21.000.000°), e a **largura** máxima é de 72000°. Aritmética em 64 bits. ENABLE no modo POSITION continua exigindo a posição atual dentro da janela. Ver decisão 0003.
+
 ## 0.4.0 (2026-12-29), Missão 002A
 - Referência de posição relativa só no host: `ZERO`, `ZERO CLEAR`, `ZERO STATUS` (ZERO/CLEAR exigem a saída OFF confirmada por leitura, enlace ativo e posição medida na hora). Nunca escrita no motor; não altera alvo nem limites.
 - `RPOS [<deg>]`: posição relativa ao zero, convertida para absoluta; `ERR NO_ZERO` sem referência válida. `POSITION` continua absoluto.

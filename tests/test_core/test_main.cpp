@@ -803,7 +803,7 @@ void test_relative_limits_validation() {
   run(r.ctl, "ZERO", r.cap);
   TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS 10 -10", r.cap), "ERR RANGE"));    // ordem
   TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 0", r.cap), "ERR RANGE"));
-  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 36000.01", r.cap), "ERR RANGE"));  // teto absoluto
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 36000.01", r.cap), "ERR RANGE"));  // largura > 72000
   TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS -21000000 21000000", r.cap), "ERR RANGE"));
   run(r.ctl, "ENABLE", r.cap);
   TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 10", r.cap), "ERR STATE"));        // saída ON
@@ -896,6 +896,100 @@ void test_read_diagnostic_is_read_only() {
   TEST_ASSERT_EQUAL((int)ParseStatus::BadArg, (int)parseLine("READ 0x7100").status);
 }
 
+// ------------------------------------------------------------------ política de limites revisada (002A)
+
+void test_accumulated_position_center_3600_and_enable() {
+  Rig r;
+  r.bus.mode = 2;
+  r.bus.r(kPActPosition) = 38764300;  // ~387.643 graus acumulados
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "ERR RANGE"));  // fora da janela padrão
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 3600", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(38764300 - 360000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(38764300 + 360000, r.ctl.snapshot().limits.posMax);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS -90", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(38764300 - 9000, r.bus.r(kPPosition));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS 3600.01", r.cap), "ERR RANGE"));
+}
+
+void test_negative_accumulated_position() {
+  Rig r;
+  r.bus.mode = 2;
+  r.bus.r(kPActPosition) = -38764300;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 3600", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(-38764300 - 360000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ZERO STATUS", r.cap), "OK"));
+  TEST_ASSERT_TRUE(r.cap.has("position.actual_turns=-1077"));
+  TEST_ASSERT_TRUE(r.cap.has("position.actual_residual_deg=77.00"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "OK"));
+  // janela absoluta direta em coordenada acumulada (antes recusada pelo teto absoluto)
+  run(r.ctl, "DISABLE", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION -391000 -384000", r.cap), "OK"));
+}
+
+void test_window_width_limit() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION 0 72000", r.cap), "OK"));        // largura máxima exata
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION 0 72000.01", r.cap), "ERR RANGE"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION -21000000 21000000", r.cap), "ERR RANGE"));  // overflow de largura
+  TEST_ASSERT_TRUE(r.cap.has(">21000000"));
+  r.bus.r(kPActPosition) = 0;
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 36000", r.cap), "OK"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 36000.01", r.cap), "ERR RANGE"));
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS -40000 40000", r.cap), "ERR RANGE"));
+  // falhas não alteram a janela vigente
+  TEST_ASSERT_EQUAL_INT32(-3600000, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(3600000, r.ctl.snapshot().limits.posMax);
+}
+
+void test_limits_near_protocol_extremes() {
+  Rig r;
+  r.ctl.boot(r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION 20928000 21000000", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(kCentiMax, r.ctl.snapshot().limits.posMax);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION -21000000 -20999999.99", r.cap), "OK"));
+  TEST_ASSERT_EQUAL_INT32(-kCentiMax, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT POSITION 21000000 21000000.01", r.cap), "ERR BAD_ARG"));  // não representável
+  r.bus.r(kPActPosition) = -kCentiMax + 50;
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT CENTER 1", r.cap), "ERR RANGE"));   // -kCentiMax - 50: overflow
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "LIMIT RPOS 0 100", r.cap), "OK"));        // representável
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "RPOS -1", r.cap), "ERR"));                 // fora da janela ou saída OFF
+}
+
+void test_enable_refused_outside_relative_window() {
+  Rig r;
+  r.bus.mode = 2;
+  r.bus.r(kPActPosition) = 38764300;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  run(r.ctl, "LIMIT CENTER 10", r.cap);
+  r.bus.r(kPActPosition) = 38764300 + 1001;  // eixo girado à mão 10,01 graus além da janela
+  r.bus.clearLogs();
+  TEST_ASSERT_TRUE(startsWith(run(r.ctl, "ENABLE", r.cap), "ERR RANGE"));
+  TEST_ASSERT_FALSE(r.bus.sentCmd(kCmdEnable));
+  TEST_ASSERT_FALSE(r.bus.output);
+}
+
+void test_new_zero_preserves_absolute_window_at_accumulated_position() {
+  Rig r;
+  r.bus.r(kPActPosition) = 38764300;
+  r.ctl.boot(r.cap);
+  run(r.ctl, "ZERO", r.cap);
+  run(r.ctl, "LIMIT CENTER 3600", r.cap);
+  const Limits l = r.ctl.snapshot().limits;
+  r.bus.r(kPActPosition) = 38800000;
+  run(r.ctl, "ZERO", r.cap);
+  TEST_ASSERT_EQUAL_INT32(l.posMin, r.ctl.snapshot().limits.posMin);
+  TEST_ASSERT_EQUAL_INT32(l.posMax, r.ctl.snapshot().limits.posMax);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_centi_valid);
@@ -955,6 +1049,12 @@ int main() {
   RUN_TEST(test_zero_invalidated_on_target_and_bitrate_change);
   RUN_TEST(test_zero_changes_bump_revision);
   RUN_TEST(test_read_diagnostic_is_read_only);
+  RUN_TEST(test_accumulated_position_center_3600_and_enable);
+  RUN_TEST(test_negative_accumulated_position);
+  RUN_TEST(test_window_width_limit);
+  RUN_TEST(test_limits_near_protocol_extremes);
+  RUN_TEST(test_enable_refused_outside_relative_window);
+  RUN_TEST(test_new_zero_preserves_absolute_window_at_accumulated_position);
   RUN_TEST(test_legacy_boot_and_health_without_status_query);
   RUN_TEST(test_legacy_enable_speed_disable);
   RUN_TEST(test_legacy_fault_seen_in_enable_reply);

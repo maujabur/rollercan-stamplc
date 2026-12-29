@@ -50,6 +50,7 @@ Depois da caracterização e antes das trajetórias avançadas. Procedimento ofi
 - Perfis de aceleração/desaceleração gerados no host (trapezoidal, S-curve). **Prioridade de segurança:** o modo posição do motor não limita a velocidade.
 - **Controle externo de posição pelo modo velocidade:** o host fecha a malha de posição e comanda velocidades, como alternativa ao envio de posições intermediárias ao modo posição. Hipóteses a investigar: limite natural de velocidade e aceleração, suavidade em movimentos lentos, comportamento perto do alvo e na parada (retenção sem modo posição), efeito do PID interno de velocidade, influência da latência e da cadência do laço CAN, comportamento na perda de comunicação (o último comando de velocidade continua ativo: exige watchdog e parada segura). Comparar com posições intermediárias e com a posição estendida da V4.
 - Medição de overshoot, tempo de acomodação, ruído e suavidade dos perfis.
+- **Deslocamento máximo por comando** (distinto da largura da janela, que é de até 72000°; ver decisão 0003): definir um limite ou dividir em alvos intermediários, já que o modo POSITION do motor não limita a velocidade.
 
 ### Demais temas (planejado, sem ordem fixa)
 

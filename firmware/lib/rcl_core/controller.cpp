@@ -581,9 +581,20 @@ void Controller::cmdMonitor(const Command& c, LineSink& out) {
 
 // Janela de posição em coordenadas absolutas (sempre o que fica guardado). Valida ordem e tetos.
 bool Controller::setPositionWindow(int32_t lo, int32_t hi, LineSink& out) {
-  if (lo >= hi || lo < kCeilingLimits.posMin || hi > kCeilingLimits.posMax) {
-    error(out, "RANGE", "need min < max within %s..%s deg (absolute); requested %s..%s", Cs(kCeilingLimits.posMin).b,
-          Cs(kCeilingLimits.posMax).b, Cs(lo).b, Cs(hi).b);
+  if (lo >= hi) {
+    error(out, "RANGE", "need min < max; requested %s..%s deg", Cs(lo).b, Cs(hi).b);
+    return false;
+  }
+  if (lo < kCeilingLimits.posMin || hi > kCeilingLimits.posMax) {
+    error(out, "RANGE", "limits must be representable: %s..%s deg (absolute)", Cs(kCeilingLimits.posMin).b,
+          Cs(kCeilingLimits.posMax).b);
+    return false;
+  }
+  const int64_t width = static_cast<int64_t>(hi) - lo;  // 64 bits: sem overflow
+  if (width > kMaxWindowWidth) {
+    char w[16];
+    formatCenti(w, sizeof w, static_cast<int32_t>(kMaxWindowWidth));
+    error(out, "RANGE", "window width %s deg exceeds max %s deg", width > kCentiMax ? ">21000000" : Cs(static_cast<int32_t>(width)).b, w);
     return false;
   }
   s_.limits.posMin = lo;
@@ -598,9 +609,9 @@ void Controller::cmdLimit(const Command& c, LineSink& out) {
     int32_t rlo, rhi;
     if (s_.zeroValid && absToRel(s_.zeroAbs, s_.limits.posMin, rlo) && absToRel(s_.zeroAbs, s_.limits.posMax, rhi))
       reply(out, "limits.position_rel_deg=%s..%s (zero at abs %s)", Cs(rlo).b, Cs(rhi).b, Cs(s_.zeroAbs).b);
-    reply(out, "ceilings.speed_rpm=%s ceilings.current_mA=%s ceilings.position_deg=%s..%s (compile-time)",
-          Cs(kCeilingLimits.speedMax).b, Cs(kCeilingLimits.currentMax).b, Cs(kCeilingLimits.posMin).b,
-          Cs(kCeilingLimits.posMax).b);
+    reply(out, "ceilings.speed_rpm=%s ceilings.current_mA=%s ceilings.window_width_deg=%s position.representable_deg=%s..%s (compile-time)",
+          Cs(kCeilingLimits.speedMax).b, Cs(kCeilingLimits.currentMax).b, Cs(static_cast<int32_t>(kMaxWindowWidth)).b,
+          Cs(kCeilingLimits.posMin).b, Cs(kCeilingLimits.posMax).b);
     ok(out);
     return;
   }

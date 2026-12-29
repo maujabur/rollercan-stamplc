@@ -65,7 +65,8 @@ const char* const kUnits[] = {
     "  encoder   detent index of the internal haptic mode (integer; ~43.8 per rev, bench-confirmed)",
     "More than 2 decimals is an error (no silent rounding). Numbers: [+-]digits[.dd]",
     "Defaults: speed limit 300 rpm (SPEED mode only), current limit 300 mA, position window -3600..3600 deg",
-    "Ceilings (rebuild to change): 1500 rpm, 500 mA, +-36000 deg",
+    "Ceilings (rebuild to change): 1500 rpm, 500 mA, position window WIDTH <= 72000 deg",
+    "  (absolute position may be any value the protocol represents: +-21000000 deg)",
     nullptr,
 };
 
