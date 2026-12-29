@@ -255,6 +255,14 @@ Request UiModel::onEvent(const Event& ev, const Snapshot& s, uint32_t now) {
     message("DISABLE sent", Style::Danger, now);
     return r;
   }
+  // A+C: troca o passo sem sair da edição (só em edição; ignorado nos demais estados).
+  if (ev.type == EvType::Chord) {
+    if (mode_ == Mode::Edit || mode_ == Mode::EditMenu) {
+      stepIdx_ = (stepIdx_ + 1) % stepCount();
+      mode_ = Mode::Edit;
+    }
+    return r;
+  }
   const bool click = ev.type == EvType::Click;
   const bool prevKey = ev.btn == Btn::A, nextKey = ev.btn == Btn::C, selKey = ev.btn == Btn::B;
   if (ev.type == EvType::Repeat && mode_ != Mode::Edit) return r;  // repetição só altera valores
@@ -435,6 +443,7 @@ void UiModel::render(const Snapshot& s, uint32_t now, View& v) const {
       }
       hints(v, "< UP", "SELECT", "DOWN >");
     } else {
+      setLine(v, 3, Style::Dim, "A+C = change step");
       setLine(v, 4, Style::Dim, "not sent until APPLY");
       hints(v, "- DEC", "MENU", "INC +");
     }

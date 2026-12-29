@@ -12,6 +12,7 @@ enum class EvType : uint8_t {
   Click,     // pressionado e solto antes do limiar de repetição/longo
   Repeat,    // mantido pressionado (A/C): disparos periódicos; level = 0, 1, 2 (aceleração)
   LongHold,  // B mantido >= kLongHoldMs: disparo único, ao atingir o limiar (DISABLE global)
+  Chord,     // A e C pressionados juntos antes de qualquer repetição: disparo único (btn = A)
 };
 
 struct Event {
@@ -50,6 +51,7 @@ class ButtonTracker {
   };
   InputTiming t_;
   State st_[3];
+  bool chordFired_ = false;  // A+C já disparou; A e C ficam "consumidos" até ambos serem soltos
 };
 
 }  // namespace ui

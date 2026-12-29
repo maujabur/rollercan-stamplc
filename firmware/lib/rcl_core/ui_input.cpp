@@ -29,6 +29,7 @@ int ButtonTracker::update(uint8_t raw, uint32_t now, Event* out, int maxOut) {
       }
     }
     if (!s.stable) continue;
+    if (chordFired_ && b != Btn::B) continue;  // A/C consumidos pelo acorde: sem repetição
     const uint32_t held = now - s.downSince;
     if (b == Btn::B) {
       if (!s.longFired && held >= t_.longHoldMs) {
@@ -42,6 +43,16 @@ int ButtonTracker::update(uint8_t raw, uint32_t now, Event* out, int maxOut) {
       emit(b, EvType::Repeat, level);
     }
   }
+  // Acorde A+C: ambos pressionados e nenhum começou a repetir. Marca os dois como consumidos (sem clique
+  // ao soltar). Liberado quando A e C estiverem soltos.
+  State& a = st_[static_cast<int>(Btn::A)];
+  State& c = st_[static_cast<int>(Btn::C)];
+  if (!chordFired_ && a.stable && c.stable && !a.repeated && !c.repeated) {
+    chordFired_ = true;
+    a.repeated = c.repeated = true;  // suprime o Click na soltura
+    emit(Btn::A, EvType::Chord, 0);
+  }
+  if (chordFired_ && !a.stable && !c.stable) chordFired_ = false;
   return n;
 }
 

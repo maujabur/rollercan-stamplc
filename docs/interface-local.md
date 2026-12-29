@@ -33,10 +33,12 @@ Cores (desde 0.3.1): rótulos e unidades em cinza claro e **números em destaque
 | Navegação | tela anterior | abre o menu (telas de controle) | próxima tela | **DISABLE** |
 | Menu | item anterior | seleciona | próximo item | **DISABLE** |
 | Edição | diminui (repetição ao manter; acelera ×10 após 1,5 s e ×100 após 3,5 s) | menu de edição | aumenta | **DISABLE** |
+| Edição: **A+C juntos** | troca o passo e continua editando (0.3.3) | | | |
 | Menu de edição | item anterior | APPLY / STEP / CANCEL | próximo item | **DISABLE** |
 | Confirmação | alterna NO/YES (padrão **NO**) | confirma a opção marcada | alterna | **DISABLE** |
 
 - Debounce de 30 ms. Um clique conta ao soltar o botão. Manter A ou C pressionado repete a cada 120 ms a partir de 450 ms.
+- **A+C:** vale se os dois forem pressionados juntos antes de a repetição começar (450 ms). Não gera clique nem incremento, e só tem efeito na edição.
 - **DISABLE global:** B mantido por 0,8 s, em qualquer tela e estado. O comando vai para a frente da fila, a edição é cancelada e o valor editado é descartado. É uma **parada operacional por software, não uma parada de emergência certificada**.
 
 ## Telas (navegação circular)
@@ -58,7 +60,7 @@ Menu das telas de controle: `SET` (editar setpoint), `MODE <modo da tela>`, `ENA
 - `MODE` e `ENABLE` exigem confirmação, com NO como padrão. Seguem as regras do núcleo: MODE só com a saída OFF, setpoints neutros e ENABLE neutro.
 - Valores em edição **não são enviados** ao motor. Só `APPLY` envia, uma única vez, e com o mesmo comando que a CLI usaria (`SPEED 0.05`, por exemplo).
 - `SET` só abre com a saída ON e no modo da tela. A edição começa no alvo atual e fica limitada aos limites do host (velocidade, corrente, janela de posição).
-- Passos: velocidade 0,01 / 0,1 / 1 / 10 RPM; posição 0,1 / 1 / 10 / 90°; corrente 0,1 / 1 / 10 mA. `STEP` troca o passo e volta à edição.
+- Passos: velocidade 0,01 / 0,1 / 1 / 10 RPM; posição 0,1 / 1 / 10 / 90°; corrente 0,1 / 1 / 10 mA. **A+C** troca o passo na própria edição (o item `STEP` do menu de edição também troca e volta à edição).
 - Perda do enlace: edição, menu e confirmação são cancelados (`LINK LOST: edit cancelled`) e o menu não abre sem enlace.
 - Alvos deixados no motor por uma sessão anterior são **lidos** no boot e na recuperação do enlace. A tela mostra o valor real, não um zero presumido.
 

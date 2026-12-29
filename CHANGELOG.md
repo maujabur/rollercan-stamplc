@@ -1,5 +1,8 @@
 # Changelog (firmware de bancada)
 
+## 0.3.3 (2026-12-29)
+- Interface local: **A+C juntos troca o passo** durante a edição, sem sair dela. Antes, cada troca exigia B → STEP → B e devolvia à edição com o menu fechado; ir de 1 para 0,01 custava 6 cliques (observação do operador). O item STEP do menu continua disponível.
+
 ## 0.3.2 (2026-12-29)
 - Interface local, só apresentação: a linha do valor em edição deixou de ser preto sobre amarelo (pouco legível no display, relato do operador). Agora usa fundo cinza-azulado escuro, rótulo cinza e número amarelo; a moldura amarela continua indicando a edição.
 

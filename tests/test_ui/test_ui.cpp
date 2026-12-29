@@ -161,6 +161,29 @@ void test_long_hold_b_fires_once_without_click() {
   TEST_ASSERT_EQUAL((int)EvType::LongHold, (int)ev[0].type);
 }
 
+void test_chord_a_c_fires_once_and_suppresses_clicks() {
+  ButtonTracker bt;
+  std::vector<Event> ev;
+  feed(bt, 0b001, 0, 60, ev);      // A
+  feed(bt, 0b101, 70, 1500, ev);   // + C dentro da janela, mantidos 1,4 s
+  feed(bt, 0b100, 1510, 1600, ev); // solta A
+  feed(bt, 0, 1610, 1700, ev);     // solta C
+  TEST_ASSERT_EQUAL(1, (int)ev.size());
+  TEST_ASSERT_EQUAL((int)EvType::Chord, (int)ev[0].type);
+  feed(bt, 0b001, 1710, 1800, ev);  // depois, A sozinho volta a funcionar
+  feed(bt, 0, 1810, 1900, ev);
+  TEST_ASSERT_EQUAL(2, (int)ev.size());
+  TEST_ASSERT_EQUAL((int)EvType::Click, (int)ev[1].type);
+}
+
+void test_no_chord_after_repeat_started() {
+  ButtonTracker bt;
+  std::vector<Event> ev;
+  feed(bt, 0b001, 0, 600, ev);  // A já repetindo
+  feed(bt, 0b101, 610, 700, ev);
+  for (auto& e : ev) TEST_ASSERT_NOT_EQUAL((int)EvType::Chord, (int)e.type);
+}
+
 // ------------------------------------------------------------------ navegação e segurança
 
 void test_navigation_is_circular_and_sends_nothing() {
@@ -268,6 +291,30 @@ void test_fine_step_then_increment_then_apply() {
   r.click(Btn::B);
   TEST_ASSERT_EQUAL_STRING("SPEED 0.05", r.sent.back().c_str());
   TEST_ASSERT_EQUAL_INT32(5, r.bus.r(kPSpeed));
+}
+
+void test_chord_cycles_step_and_stays_in_edit() {
+  Rig r;
+  r.enableIn(Screen::Speed, MotorMode::Speed);
+  r.click(Btn::B);
+  r.menuSelect("SET");
+  TEST_ASSERT_TRUE(r.viewHas("step 1.00"));
+  r.ev(Btn::A, EvType::Chord);
+  TEST_ASSERT_EQUAL((int)Mode::Edit, (int)r.ui.mode());
+  TEST_ASSERT_TRUE(r.viewHas("step 10.00"));
+  r.ev(Btn::A, EvType::Chord);
+  TEST_ASSERT_TRUE(r.viewHas("step 0.01"));
+  r.click(Btn::C, 3);
+  TEST_ASSERT_EQUAL_INT32(3, r.ui.editValue());  // 0,03 RPM: dois gestos + três cliques
+  TEST_ASSERT_EQUAL_INT32(0, r.bus.r(kPSpeed));  // nada enviado ao motor durante a edição
+}
+
+void test_chord_ignored_outside_edit() {
+  Rig r;
+  r.ev(Btn::A, EvType::Chord);
+  TEST_ASSERT_EQUAL((int)Screen::Status, (int)r.ui.screen());
+  TEST_ASSERT_EQUAL((int)Mode::Nav, (int)r.ui.mode());
+  TEST_ASSERT_TRUE(r.sent.empty());
 }
 
 void test_limits_clamp_edit_value() {
@@ -607,6 +654,10 @@ int main() {
   RUN_TEST(test_debounce_ignores_glitch_and_clicks_on_release);
   RUN_TEST(test_repeat_accelerates_and_suppresses_click);
   RUN_TEST(test_long_hold_b_fires_once_without_click);
+  RUN_TEST(test_chord_a_c_fires_once_and_suppresses_clicks);
+  RUN_TEST(test_no_chord_after_repeat_started);
+  RUN_TEST(test_chord_cycles_step_and_stays_in_edit);
+  RUN_TEST(test_chord_ignored_outside_edit);
   RUN_TEST(test_navigation_is_circular_and_sends_nothing);
   RUN_TEST(test_entering_screens_never_enables_or_changes_mode);
   RUN_TEST(test_mode_change_requires_confirmation_default_no);
