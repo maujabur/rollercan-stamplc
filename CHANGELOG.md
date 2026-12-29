@@ -1,5 +1,8 @@
 # Changelog (firmware de bancada)
 
+## 0.3.2 (2026-12-29)
+- Interface local, só apresentação: a linha do valor em edição deixou de ser preto sobre amarelo (pouco legível no display, relato do operador). Agora usa fundo cinza-azulado escuro, rótulo cinza e número amarelo; a moldura amarela continua indicando a edição.
+
 ## 0.3.1 (2026-12-29)
 - Console: depois de uma linha cortada por falta de leitor (ex.: evento de boot sem terminal), a próxima escrita começa com CRLF, para não colar as linhas.
 - Interface local, só apresentação: números em destaque (branco; ciano quando medidos e atuais), rótulos e unidades em cinza claro. Linhas desatualizadas, desabilitadas e de edição continuam numa cor só.

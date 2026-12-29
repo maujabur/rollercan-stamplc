@@ -24,7 +24,7 @@ Implementada na Missão 002 (firmware 0.3.x). O código fica em `firmware/lib/rc
 
 Indicador de saída: `DISABLED` (verde escuro), `ENABLED` (vermelho), `OUT ?` (magenta: estado não confirmado) e `OFF ???` (magenta: o último DISABLE não foi confirmado). Neste último caso, o alerta mostra `OFF NOT CONFIRMED: CUT POWER`.
 
-Cores (desde 0.3.1): rótulos e unidades em cinza claro e **números em destaque**: branco para valores comandados, limites e contadores; **ciano** para telemetria medida e atual. Linha inteira em cinza escuro com `(stale)` = mais velha que 1 s ou enlace caído; `--` = nunca lida. Avisos em amarelo e perigos em vermelho, com o número em branco. Cursor e edição em vídeo invertido. A divisão do texto em números e rótulos (`rcl_core/ui_text`) é testada no host.
+Cores (desde 0.3.1): rótulos e unidades em cinza claro e **números em destaque**: branco para valores comandados, limites e contadores; **ciano** para telemetria medida e atual. Linha inteira em cinza escuro com `(stale)` = mais velha que 1 s ou enlace caído; `--` = nunca lida. Avisos em amarelo e perigos em vermelho, com o número em branco. Cursor dos menus em vídeo invertido (preto sobre branco). A linha em edição usa fundo cinza-azulado escuro com o número em amarelo (0.3.2); antes era preto sobre amarelo, pouco legível no display. A divisão do texto em números e rótulos (`rcl_core/ui_text`) é testada no host.
 
 ## Botões
 

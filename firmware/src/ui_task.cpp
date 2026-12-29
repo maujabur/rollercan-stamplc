@@ -33,13 +33,15 @@ volatile bool gCapture = false;
 int gW = 0, gH = 0, gRot = 0;
 char gFw[12] = "?";
 
+constexpr uint16_t kEditBg = 0x2945;  // cinza-azulado escuro: fundo da linha em edição
+
 uint16_t color(Style s) {
   switch (s) {
     case Style::Dim: return TFT_DARKGREY;
     case Style::Value: return TFT_CYAN;
     case Style::Warn: return TFT_YELLOW;
     case Style::Danger: return TFT_RED;
-    case Style::Edit: return TFT_BLACK;
+    case Style::Edit: return TFT_YELLOW;
     case Style::Cursor: return TFT_BLACK;
     case Style::Disabled: return 0x4208;  // cinza escuro
     default: return TFT_WHITE;
@@ -52,7 +54,8 @@ constexpr uint16_t kLabel = 0xB596;  // cinza claro
 uint16_t labelColor(Style s) {
   switch (s) {
     case Style::Normal:
-    case Style::Value: return kLabel;
+    case Style::Value:
+    case Style::Edit: return kLabel;
     default: return 0;  // sem distinção
   }
 }
@@ -62,6 +65,7 @@ uint16_t numberColor(Style s) {
     case Style::Value: return TFT_CYAN;
     case Style::Warn:
     case Style::Danger: return TFT_WHITE;
+    case Style::Edit: return TFT_YELLOW;
     default: return 0;
   }
 }
@@ -84,7 +88,7 @@ void drawRich(M5Canvas& c, const char* text, int x, int y, Style st, uint16_t bg
 }
 
 uint16_t background(Style s) {
-  if (s == Style::Edit) return TFT_YELLOW;
+  if (s == Style::Edit) return kEditBg;  // 0.3.2: preto sobre amarelo era pouco legível no display
   if (s == Style::Cursor) return TFT_WHITE;
   return TFT_BLACK;
 }
